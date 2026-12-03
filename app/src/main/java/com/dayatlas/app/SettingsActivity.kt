@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.EditText
+import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -38,6 +39,7 @@ class SettingsActivity : DayAtlasActivity() {
     private var versionTapResetAt = 0L
     private val restoreIo = Executors.newSingleThreadExecutor()
     private val restoreMain = Handler(Looper.getMainLooper())
+    private var restoreProgress: AlertDialog? = null
 
     companion object {
         private val SAMPLE_TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
@@ -62,12 +64,13 @@ class SettingsActivity : DayAtlasActivity() {
     ) { uris: List<Uri> ->
         if (uris.isEmpty()) return@registerForActivityResult
         RecentsHider.retainForExternalNavigation()
-        Toast.makeText(this, R.string.restore_scanning, Toast.LENGTH_SHORT).show()
+        showRestoreProgress(R.string.restore_scanning)
         restoreIo.execute {
             val candidates = runCatching { DayRestore.candidatesFromUris(this, uris) }
                 .getOrElse { emptyList() }
             restoreMain.post {
                 if (isFinishing) return@post
+                hideRestoreProgress()
                 if (candidates.isEmpty()) {
                     Toast.makeText(this, R.string.drive_restore_none, Toast.LENGTH_SHORT).show()
                     return@post
@@ -77,10 +80,12 @@ class SettingsActivity : DayAtlasActivity() {
                         Toast.makeText(this, R.string.restore_none_chosen, Toast.LENGTH_SHORT).show()
                         return@start
                     }
+                    showRestoreProgress(R.string.restore_applying)
                     restoreIo.execute {
                         val count = DayRestore.apply(this, approved)
                         restoreMain.post {
                             if (isFinishing) return@post
+                            hideRestoreProgress()
                             Toast.makeText(
                                 this,
                                 getString(R.string.drive_restore_ok, count),
@@ -189,9 +194,10 @@ class SettingsActivity : DayAtlasActivity() {
                 .setTitle(R.string.drive_restore_confirm_title)
                 .setMessage(R.string.drive_restore_confirm_message)
                 .setPositiveButton(R.string.drive_restore_review) { _, _ ->
-                    Toast.makeText(this, R.string.restore_scanning, Toast.LENGTH_SHORT).show()
+                    showRestoreProgress(R.string.restore_scanning)
                     DriveFolderBackup.scanRestoreCandidates(this) { candidates, error ->
                         if (isFinishing) return@scanRestoreCandidates
+                        hideRestoreProgress()
                         when {
                             error == "busy" ->
                                 Toast.makeText(this, R.string.drive_restore_busy, Toast.LENGTH_SHORT).show()
@@ -208,6 +214,7 @@ class SettingsActivity : DayAtlasActivity() {
                                     Toast.makeText(this, R.string.restore_none_chosen, Toast.LENGTH_SHORT).show()
                                     return@start
                                 }
+                                showRestoreProgress(R.string.restore_applying)
                                 DriveFolderBackup.applyRestore(this, approved) { toastRestoreResult(it) }
                             }
                         }
@@ -440,6 +447,7 @@ class SettingsActivity : DayAtlasActivity() {
     }
 
     private fun toastRestoreResult(result: DriveFolderBackup.RestoreResult) {
+        hideRestoreProgress()
         when {
             result.message == "busy" ->
                 Toast.makeText(this, R.string.drive_restore_busy, Toast.LENGTH_SHORT).show()
@@ -449,7 +457,7 @@ class SettingsActivity : DayAtlasActivity() {
                 Toast.makeText(
                     this,
                     getString(R.string.drive_restore_ok, result.restored),
-                    Toast.LENGTH_SHORT,
+                    Toast.LENGTH_LONG,
                 ).show()
             else ->
                 Toast.makeText(
@@ -458,5 +466,43 @@ class SettingsActivity : DayAtlasActivity() {
                     Toast.LENGTH_LONG,
                 ).show()
         }
+    }
+
+    /**
+     * Non-cancelable spinner so GPX / Drive restore does not look frozen
+     * while background scan/apply runs (short Toasts disappear too fast).
+     */
+    private fun showRestoreProgress(messageRes: Int) {
+        if (isFinishing) return
+        hideRestoreProgress()
+        val density = resources.displayMetrics.density
+        val pad = (24 * density).toInt()
+        val bar = ProgressBar(this).apply {
+            isIndeterminate = true
+            setPadding(pad, pad, pad, pad / 2)
+        }
+        restoreProgress = AlertDialog.Builder(this)
+            .setTitle(messageRes)
+            .setView(bar)
+            .setCancelable(false)
+            .create()
+            .also { it.show() }
+        setRestoreActionsEnabled(false)
+    }
+
+    private fun hideRestoreProgress() {
+        restoreProgress?.dismiss()
+        restoreProgress = null
+        if (!isFinishing) setRestoreActionsEnabled(true)
+    }
+
+    private fun setRestoreActionsEnabled(enabled: Boolean) {
+        binding.driveRestoreNow.isEnabled = enabled
+        binding.restoreGpxFiles.isEnabled = enabled
+    }
+
+    override fun onDestroy() {
+        hideRestoreProgress()
+        super.onDestroy()
     }
 }
