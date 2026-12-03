@@ -174,6 +174,34 @@ class RouteGapsTest {
     }
 
     @Test
+    fun fiveMinuteHighwayChordStaysContinuous() {
+        // myTracks-style: ~6.7 km every 5:01 ≈ 80 km/h — real driving.
+        // Pre-1.1.44 MAX_CONTINUOUS always broke these into 1-point segments
+        // so the map showed markers / no teal line while km still counted.
+        val a = TrackPoint(0L, 7.90, 98.30, null)
+        val b = TrackPoint(301_000L, 7.96, 98.30, null)
+        assertFalse(RouteGaps.shouldBreak(a, b))
+        assertEquals(listOf(0), RouteGaps.segmentStarts(listOf(a, b)))
+    }
+
+    @Test
+    fun myTracksImportDrawsLongPolylines() {
+        val raw = javaClass.classLoader!!
+            .getResourceAsStream("mytracks-2026-12-02.gpx")!!
+            .bufferedReader()
+            .use { it.readText() }
+        val parsed = DayJson.fromGpx("2026-12-02", raw)!!
+        val starts = RouteGaps.segmentStarts(parsed.points)
+        val runs = starts.mapIndexed { i, start ->
+            val end = starts.getOrNull(i + 1) ?: parsed.points.size
+            end - start
+        }
+        // At least one multi-dozen-point run — not dozens of 1-point stubs.
+        assertTrue("runs=$runs", runs.any { it >= 20 })
+        assertTrue("starts=${starts.size}", starts.size <= 8)
+    }
+
+    @Test
     fun fourPassBounceSplitsIntoDisconnectedPins() {
         val a = TrackPoint(0L, 7.88, 98.38, null)
         val b = TrackPoint(10 * 60_000L, 8.05, 98.38, null)
