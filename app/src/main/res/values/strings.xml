@@ -244,5 +244,5 @@
     <string name="paywall_promo_button">Kodu Kullan</string>
     <string name="paywall_promo_success">30 günlük erişim açıldı!</string>
     <string name="paywall_promo_invalid">Geçersiz kod</string>
-    <string name="build_note">Sürüm 1.1.45 — GPX ilerleme + güncelle kurulum düzeltmesi.</string>
+    <string name="build_note">Sürüm 1.1.46 — Güncelle kurulum düzeltmesi.</string>
 </resources>

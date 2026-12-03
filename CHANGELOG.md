@@ -1,13 +1,16 @@
 # Changelog
 
+## 1.1.46 — 2026-12-03
+
+- **Güncelle kurulumu:** Ayarlar’dan “İndir” sonrası bilinmeyen-uygulama izni /
+  indirme bitince kurulum yeniden sunulur (önceden toast gelip kurulum
+  açılmıyordu).
+
 ## 1.1.45 — 2026-12-03
 
 - **GPX / yedek yükleme göstergesi:** Tarama ve yazma sırasında kapanmayan
   ilerleme diyaloğu; butonlar kilitlenir. Kısa toast kaybolunca “dondu mu?”
   belirsizliği kalkar.
-- **Güncelle kurulumu:** Ayarlar’dan “İndir” sonrası bilinmeyen-uygulama izni /
-  indirme bitince kurulum yeniden sunulur (önceden toast gelip kurulum
-  açılmıyordu).
 
 ## 1.1.44 — 2026-12-03
 

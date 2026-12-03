@@ -227,5 +227,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">آخر نسخة احتياطية: %1$s</string>
-    <string name="build_note">الإصدار 1.1.45 — تقدم GPX وإصلاح التحديث.</string>
+    <string name="build_note">الإصدار 1.1.46 — تقدم GPX وإصلاح التحديث.</string>
 </resources>
