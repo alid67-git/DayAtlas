@@ -8,6 +8,11 @@ package com.dayatlas.app.data
  * while [JumpFilter] still accepts it (elapsed time makes the implied speed
  * look like normal driving). Connecting that hop draws a fake corridor line;
  * repeating the hop (bad fix ↔ real fix) looks like parallel overlapping tracks.
+ *
+ * Sparse external tracks (myTracks ~5 min) produce 5–8 km highway chords that
+ * are real driving — those must stay continuous. Distance-only / always-on
+ * speed breaks used to shatter them into single-point "segments" so the map
+ * showed pins but no line (while day km still summed correctly).
  */
 object RouteGaps {
     /**
@@ -24,17 +29,22 @@ object RouteGaps {
     const val MIN_BREAK_METERS = 800.0
 
     /**
-     * A single hop this long is never drawn continuously.
-     *
-     * At the common 60 s sample interval, 2.0 km ≈ 120 km/h — above normal
-     * Phuket / city driving and below the old 5 km hole that still drew
-     * inland explosion triangles at ~100–148 km/h.
+     * Dense-sample explosion: a single hop this long inside
+     * [DENSE_SPIKE_MS] is never drawn continuously (1 min × ~120 km/h).
+     * Not applied to multi-minute chords — those are normal for ~5 min
+     * trackers.
      */
     const val MAX_CONTINUOUS_METERS = 2_000.0
 
     /**
-     * ≥ [MIN_BREAK_METERS] hops faster than this are drawn as a break even
-     * when under [MAX_CONTINUOUS_METERS] (1 min × 90 km/h ≈ 1.5 km spikes).
+     * Window for [MAX_CONTINUOUS_METERS] / [BREAK_SPEED_KMH] map breaks.
+     * Above this, only [JumpFilter] + [GAP_MS] split the polyline.
+     */
+    const val DENSE_SPIKE_MS = 90_000L
+
+    /**
+     * ≥ [MIN_BREAK_METERS] hops faster than this inside [DENSE_SPIKE_MS]
+     * break the polyline (1 min × 90 km/h ≈ 1.5 km GPS spikes).
      */
     const val BREAK_SPEED_KMH = 90.0
 
@@ -46,14 +56,16 @@ object RouteGaps {
             current.lon,
         )
         if (distance < MIN_BREAK_METERS) return false
-        if (distance >= MAX_CONTINUOUS_METERS) return true
+        if (JumpFilter.isJump(previous, current)) return true
         val dt = current.timeMillis - previous.lastTimeMillis
         if (dt > GAP_MS) return true
-        if (dt > 0L) {
+        // Short-interval spikes only — do not shatter ~5 min highway chords.
+        if (dt > 0L && dt <= DENSE_SPIKE_MS) {
+            if (distance >= MAX_CONTINUOUS_METERS) return true
             val speedKmh = (distance / (dt / 1_000.0)) * 3.6
             if (speedKmh > BREAK_SPEED_KMH) return true
         }
-        return JumpFilter.isJump(previous, current)
+        return false
     }
 
     /** Split indexes are the start of each contiguous run (always includes 0). */

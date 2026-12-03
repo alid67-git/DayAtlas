@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.44 — 2026-12-03
+
+- **GPX harita çizgisi:** Seyrek (~5 dk) otoyol bacakları artık sürekli çizilir.
+  Eski 2 km / 90 km/sa harita kopması her noktayı tekil segment yapıp çizgiyi
+  yok ediyordu (km doğruyken rota görünmüyordu).
+
 ## 1.1.43 — 2026-12-03
 
 - **GPX / seyrek km:** myTracks gibi ~5 dk örneklemeli dış GPX’lerde otoyol

@@ -226,5 +226,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">上次备份：%1$s</string>
-    <string name="build_note">版本 1.1.43 — 稀疏 GPX 高速路距离修正。</string>
+    <string name="build_note">版本 1.1.44 — 地图上绘制稀疏 GPX 路线。</string>
 </resources>
