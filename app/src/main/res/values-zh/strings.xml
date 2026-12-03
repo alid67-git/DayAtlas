@@ -160,6 +160,7 @@
     <string name="restore_gpx_files">导入 GPX 文件</string>
     <string name="restore_gpx_files_hint">从其他来源选择一个或多个每日 GPX。每天会显示现有与待导入信息。</string>
     <string name="restore_scanning">正在扫描记录…</string>
+    <string name="restore_applying">正在写入记录…</string>
     <string name="restore_none_chosen">未恢复任何天。</string>
     <string name="restore_day_new_title">导入新的一天</string>
     <string name="restore_day_conflict_title">覆盖这一天？</string>
@@ -226,5 +227,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">上次备份：%1$s</string>
-    <string name="build_note">版本 1.1.44 — 地图上绘制稀疏 GPX 路线。</string>
+    <string name="build_note">版本 1.1.45 — GPX 加载进度对话框。</string>
 </resources>

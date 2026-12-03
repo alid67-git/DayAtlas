@@ -167,6 +167,7 @@
     <string name="restore_gpx_files">GPX dosyalarından yükle</string>
     <string name="restore_gpx_files_hint">Başka bir kaynaktan bir veya daha fazla gün GPX dosyası seçin. Her gün için mevcut / gelecek kayıt karşılaştırılır.</string>
     <string name="restore_scanning">Kayıtlar taranıyor…</string>
+    <string name="restore_applying">Kayıtlar yazılıyor…</string>
     <string name="restore_none_chosen">Hiçbir gün geri yüklenmedi.</string>
     <string name="restore_day_new_title">Yeni gün yükle</string>
     <string name="restore_day_conflict_title">Günün üzerine yazılsın mı?</string>
@@ -243,5 +244,5 @@
     <string name="paywall_promo_button">Kodu Kullan</string>
     <string name="paywall_promo_success">30 günlük erişim açıldı!</string>
     <string name="paywall_promo_invalid">Geçersiz kod</string>
-    <string name="build_note">Sürüm 1.1.44 — Seyrek GPX rota çizgisi.</string>
+    <string name="build_note">Sürüm 1.1.45 — GPX yükleme ilerleme göstergesi.</string>
 </resources>

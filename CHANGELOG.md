@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.45 — 2026-12-03
+
+- **GPX / yedek yükleme göstergesi:** Tarama ve yazma sırasında kapanmayan
+  ilerleme diyaloğu; butonlar kilitlenir. Kısa toast kaybolunca “dondu mu?”
+  belirsizliği kalkar.
+
 ## 1.1.44 — 2026-12-03
 
 - **GPX harita çizgisi:** Seyrek (~5 dk) otoyol bacakları artık sürekli çizilir.

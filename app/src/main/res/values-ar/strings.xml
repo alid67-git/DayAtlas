@@ -160,6 +160,7 @@
     <string name="restore_gpx_files">استيراد ملفات GPX</string>
     <string name="restore_gpx_files_hint">اختر ملف GPX واحدًا أو أكثر من مصدر آخر. يعرض كل يوم الحالي مقابل الوارد.</string>
     <string name="restore_scanning">جارٍ فحص السجلات…</string>
+    <string name="restore_applying">جارٍ كتابة السجلات…</string>
     <string name="restore_none_chosen">لم تُستَعَد أي أيام.</string>
     <string name="restore_day_new_title">استيراد يوم جديد</string>
     <string name="restore_day_conflict_title">استبدال هذا اليوم؟</string>
@@ -226,5 +227,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">آخر نسخة احتياطية: %1$s</string>
-    <string name="build_note">الإصدار 1.1.44 — خط مسار GPX المتباعد على الخريطة.</string>
+    <string name="build_note">الإصدار 1.1.45 — حوار تقدم تحميل GPX.</string>
 </resources>

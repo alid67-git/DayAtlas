@@ -160,6 +160,7 @@
     <string name="restore_gpx_files">Importer des fichiers GPX</string>
     <string name="restore_gpx_files_hint">Choisissez un ou plusieurs GPX d\'une autre source. Chaque jour affiche actuel vs entrant.</string>
     <string name="restore_scanning">Analyse des enregistrements…</string>
+    <string name="restore_applying">Écriture des enregistrements…</string>
     <string name="restore_none_chosen">Aucun jour restauré.</string>
     <string name="restore_day_new_title">Importer un nouveau jour</string>
     <string name="restore_day_conflict_title">Écraser ce jour ?</string>
@@ -226,5 +227,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">Dernière sauvegarde : %1$s</string>
-    <string name="build_note">Version 1.1.44 — Tracé GPX espacé sur la carte.</string>
+    <string name="build_note">Version 1.1.45 — Dialogue de progression GPX.</string>
 </resources>

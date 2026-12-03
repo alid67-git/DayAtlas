@@ -160,6 +160,7 @@
     <string name="restore_gpx_files">GPX फ़ाइलें आयात करें</string>
     <string name="restore_gpx_files_hint">अन्य स्रोत से एक या अधिक दिन की GPX चुनें। प्रत्येक दिन वर्तमान बनाम आने वाला दिखाता है।</string>
     <string name="restore_scanning">रिकॉर्ड जाँचे जा रहे हैं…</string>
+    <string name="restore_applying">रिकॉर्ड लिखे जा रहे हैं…</string>
     <string name="restore_none_chosen">कोई दिन पुनर्स्थापित नहीं हुआ।</string>
     <string name="restore_day_new_title">नया दिन आयात करें</string>
     <string name="restore_day_conflict_title">यह दिन अधिलेखित करें?</string>
@@ -226,5 +227,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">अंतिम बैकअप: %1$s</string>
-    <string name="build_note">संस्करण 1.1.44 — मानचित्र पर विरल GPX रूट रेखा।</string>
+    <string name="build_note">संस्करण 1.1.45 — GPX लोड प्रगति संवाद।</string>
 </resources>

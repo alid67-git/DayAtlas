@@ -160,6 +160,7 @@
     <string name="restore_gpx_files">GPX-Dateien importieren</string>
     <string name="restore_gpx_files_hint">Wählen Sie eine oder mehrere Tages-GPX-Dateien aus einer anderen Quelle. Pro Tag: aktuell vs. eingehend.</string>
     <string name="restore_scanning">Einträge werden geprüft…</string>
+    <string name="restore_applying">Einträge werden geschrieben…</string>
     <string name="restore_none_chosen">Kein Tag wiederhergestellt.</string>
     <string name="restore_day_new_title">Neuen Tag importieren</string>
     <string name="restore_day_conflict_title">Diesen Tag überschreiben?</string>
@@ -226,5 +227,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">Letzte Sicherung: %1$s</string>
-    <string name="build_note">Version 1.1.44 — Seltene GPX-Route auf der Karte.</string>
+    <string name="build_note">Version 1.1.45 — GPX-Lade-Fortschrittsdialog.</string>
 </resources>
