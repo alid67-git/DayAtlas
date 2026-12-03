@@ -25,10 +25,14 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
-    <!-- Android 11+ package visibility: detect a camera app for TakePicture. -->
+    <!-- Android 11+ package visibility: camera + system package installer. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/vnd.android.package-archive" />
         </intent>
     </queries>
 

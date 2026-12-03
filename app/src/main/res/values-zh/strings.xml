@@ -227,5 +227,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">上次备份：%1$s</string>
-    <string name="build_note">版本 1.1.45 — GPX 加载进度对话框。</string>
+    <string name="build_note">版本 1.1.46 — GPX 进度与更新安装修复。</string>
 </resources>
