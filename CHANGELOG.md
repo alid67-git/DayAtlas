@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.43 — 2026-12-03
+
+- **GPX / seyrek km:** myTracks gibi ~5 dk örneklemeli dış GPX’lerde otoyol
+  bacakları artık mesafeye girer (eski 2 km tavan + tam 5:00 gap ~11 km’ye
+  düşürüyordu). Harita çizim kopmaları ayrı kalır; teleporter’lar JumpFilter’da.
+
 ## 1.1.42 — 2026-11-16
 
 - **Tam ekran gün tarihi:** Sağ/sol okla gezerken üstte seçili günün tarihi
