@@ -65,7 +65,8 @@ object TrackMotion {
 
     /**
      * Gaps longer than this are reconnects after airplane / Doze / signal
-     * loss — not driven distance. Kept in sync with [RouteGaps.GAP_MS].
+     * loss — not driven distance. Kept in sync with [RouteGaps.GAP_MS]
+     * (6 min so external ~5 min trackers like myTracks still count).
      */
     const val MAX_SEGMENT_GAP_MS = RouteGaps.GAP_MS
 
@@ -80,13 +81,17 @@ object TrackMotion {
     /**
      * Single-leg geometry check (no oscillation context). Prefer [pathLegs]
      * for day totals so A↔B courtyard cloud cancels.
+     *
+     * Distance does **not** use [RouteGaps.MAX_CONTINUOUS_METERS] (map-only
+     * polyline break). A 2 km cap wiped highway days imported from ~5 min
+     * trackers (5–8 km chords → ~11 km left). Teleports stay out via
+     * [JumpFilter] / [MAX_REALISTIC_SPEED_KMH].
      */
     fun pathSegment(prev: TrackPoint, cur: TrackPoint): Segment? {
         val dtMs = cur.timeMillis - prev.lastTimeMillis
         if (dtMs <= 0L || dtMs > MAX_SEGMENT_GAP_MS) return null
         val distM = Geo.haversineMeters(prev.lat, prev.lon, cur.lat, cur.lon)
         if (distM < PATH_NOISE_FLOOR_M) return null
-        if (distM >= RouteGaps.MAX_CONTINUOUS_METERS) return null
         if (JumpFilter.isJump(prev, cur)) return null
         val speedKmh = (distM / (dtMs / 1000.0)) * 3.6
         if (speedKmh < PATH_STATIONARY_SPEED_KMH || speedKmh > MAX_REALISTIC_SPEED_KMH) {
@@ -166,7 +171,6 @@ object TrackMotion {
         if (dtMs <= 0L || dtMs > MAX_SEGMENT_GAP_MS) return null
         val distM = Geo.haversineMeters(prev.lat, prev.lon, cur.lat, cur.lon)
         if (distM < MIN_SEGMENT_METERS) return null
-        if (distM >= RouteGaps.MAX_CONTINUOUS_METERS) return null
         if (JumpFilter.isJump(prev, cur)) return null
         val noiseGate = maxOf(
             accuracyNoiseGateMeters(prev.accuracyMeters),

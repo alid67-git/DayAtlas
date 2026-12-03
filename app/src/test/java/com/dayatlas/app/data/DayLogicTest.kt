@@ -62,6 +62,21 @@ class DayRecordCheckCountTest {
 
 class GeoTest {
     @Test
+    fun fiveMinuteHighwayChordsCountTowardDistance() {
+        // myTracks-style: ~6.7 km every 5:01 ≈ 80 km/h — must count.
+        // Pre-1.1.43 this returned 0 (2 km continuous cap + gap > 5:00).
+        val a = TrackPoint(0L, 7.90, 98.30, null)
+        val b = TrackPoint(301_000L, 7.96, 98.30, null)
+        val dist = Geo.haversineMeters(a.lat, a.lon, b.lat, b.lon)
+        assertTrue("chord=$dist", dist in 5_000.0..8_000.0)
+        assertTrue(Geo.pathLengthMeters(listOf(a, b)) > 5_000.0)
+        assertFalse(
+            "map may break long hops, but distance still counts",
+            TrackMotion.pathSegment(a, b) == null,
+        )
+    }
+
+    @Test
     fun nearbyPointsHaveExpectedDistance() {
         val meters = Geo.haversineMeters(41.0, 29.0, 41.0, 29.001)
         assertTrue("expected ~85m, was $meters", meters in 70.0..110.0)
@@ -644,6 +659,21 @@ class DayJsonTest {
     @Test
     fun fromGpxRejectsGarbage() {
         assertEquals(null, DayJson.fromGpx("2026-08-28", "not xml at all"))
+    }
+
+    @Test
+    fun myTracksFiveMinuteHighwayImportKeepsDayKm() {
+        // Real myTracks export: ~5 min samples, Phuket→Surat highway day.
+        // Old pathSegment (2 km cap + strict 5:00 gap) collapsed this to ~11 km.
+        val raw = javaClass.classLoader!!
+            .getResourceAsStream("mytracks-2026-12-02.gpx")!!
+            .bufferedReader()
+            .use { it.readText() }
+        val parsed = DayJson.fromGpx("2026-12-02", raw)
+        assertTrue(parsed != null)
+        assertTrue("points=${parsed!!.points.size}", parsed.points.size >= 80)
+        val km = Geo.pathLengthMeters(parsed.points) / 1000.0
+        assertTrue("km=$km (want ~300, not ~11)", km in 280.0..340.0)
     }
 
     @Test

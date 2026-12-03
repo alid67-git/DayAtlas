@@ -13,8 +13,12 @@ object RouteGaps {
     /**
      * Any hop at least this long after a tracking gap is treated as a
      * reconnect, not a driven path.
+     *
+     * 6 min (not 5) so external apps that sample “every 5 minutes” but
+     * land at 5:01–5:05 still draw/count as continuous driving. Real
+     * stops in those GPX files are typically 10+ minutes.
      */
-    const val GAP_MS = 5 * 60_000L
+    const val GAP_MS = 6 * 60_000L
 
     /** Ignore tiny reconnects (still inside the same block). */
     const val MIN_BREAK_METERS = 800.0
