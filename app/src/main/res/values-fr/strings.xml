@@ -227,5 +227,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">Dernière sauvegarde : %1$s</string>
-    <string name="build_note">Version 1.1.45 — Dialogue de progression GPX.</string>
+    <string name="build_note">Version 1.1.45 — Progression GPX + correctif mise à jour.</string>
 </resources>

@@ -24,6 +24,7 @@ import com.dayatlas.app.location.PermissionHelper
 import com.dayatlas.app.location.TrackingController
 import com.dayatlas.app.prefs.AppPrefs
 import com.dayatlas.app.update.UpdateChecker
+import com.dayatlas.app.update.UpdateInfo
 import com.dayatlas.app.update.UpdateInstaller
 import com.dayatlas.app.usage.OwnerStatsGate
 import com.dayatlas.app.usage.UsageReporter
@@ -40,9 +41,29 @@ class SettingsActivity : DayAtlasActivity() {
     private val restoreIo = Executors.newSingleThreadExecutor()
     private val restoreMain = Handler(Looper.getMainLooper())
     private var restoreProgress: AlertDialog? = null
+    /** Update the user confirmed in Settings — resume download after install permission. */
+    private var pendingUpdateInfo: UpdateInfo? = null
 
     companion object {
         private val SAMPLE_TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
+    }
+
+    private val requestUnknownSources = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        if (isFinishing) return@registerForActivityResult
+        if (!packageManager.canRequestPackageInstalls()) {
+            Toast.makeText(this, R.string.update_install_permission_needed, Toast.LENGTH_LONG).show()
+            pendingUpdateInfo = null
+            return@registerForActivityResult
+        }
+        val info = pendingUpdateInfo
+        pendingUpdateInfo = null
+        if (info != null) {
+            UpdateInstaller.download(this, info)
+        } else {
+            UpdateInstaller.resumePending(this, offerUi = true)
+        }
     }
 
     private val pickDriveFolder = registerForActivityResult(
@@ -247,7 +268,7 @@ class SettingsActivity : DayAtlasActivity() {
                             .setTitle(R.string.update_available_title)
                             .setMessage(getString(R.string.update_available_message, info.version))
                             .setPositiveButton(R.string.update_download) { _, _ ->
-                                UpdateInstaller.download(this, info)
+                                startUpdateDownload(info)
                             }
                             .setNegativeButton(R.string.update_later, null)
                             .show()
@@ -378,6 +399,30 @@ class SettingsActivity : DayAtlasActivity() {
         if (::prefs.isInitialized) {
             refreshSampleStatus()
         }
+        // After “Install unknown apps” / DownloadManager finish, re-offer install.
+        // MainActivity already does this; Settings was the gap (user taps update here).
+        if (BuildConfig.SELF_UPDATE_ENABLED) {
+            UpdateInstaller.resumePending(this, offerUi = true)
+        }
+    }
+
+    /**
+     * Ask for install permission first when missing, then download. Returning
+     * from the system settings screen resumes via [requestUnknownSources].
+     */
+    private fun startUpdateDownload(info: UpdateInfo) {
+        UpdateInstaller.resetInstallOfferLatch()
+        if (!packageManager.canRequestPackageInstalls()) {
+            pendingUpdateInfo = info
+            Toast.makeText(this, R.string.update_install_permission_needed, Toast.LENGTH_LONG).show()
+            RecentsHider.retainForExternalNavigation()
+            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            requestUnknownSources.launch(intent)
+            return
+        }
+        UpdateInstaller.download(this, info)
     }
 
     private fun refreshSampleStatus() {
