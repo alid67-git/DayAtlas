@@ -4,6 +4,10 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>DayAtlas</string>
+	<!-- Required by App Store Connect (altool 90713): must match
+	     ASSETCATALOG_COMPILER_APPICON_NAME / AppIcon.appiconset. -->
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
