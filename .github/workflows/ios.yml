@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-and-test:
@@ -68,12 +68,75 @@ print(names[0])
       # Automatic signing needs a real Apple ID/team (see ios/README.md),
       # which CI doesn't have. Building unsigned for a real device target
       # still catches anything that only breaks when compiling for arm64
-      # device (as opposed to the simulator's x86_64/arm64-sim slice).
+      # device (as opposed to the simulator's x86_64/arm64-sim slice), and
+      # the .app this produces is also what gets packaged into the
+      # DayAtlas.ipa release below - same "sideload-only build" idea as
+      # Android's committed debug keystore, just resigned on the user's own
+      # device instead of pre-signed in CI (Apple requires a real Apple ID
+      # for that, which CI doesn't have).
       - name: Build for a real device target (unsigned)
         working-directory: ios
         run: |
           xcodebuild build \
             -project DayAtlas.xcodeproj \
             -scheme DayAtlas \
+            -configuration Release \
             -destination "generic/platform=iOS" \
-            CODE_SIGNING_ALLOWED=NO
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      # Packages the unsigned .app into a standard IPA (Payload/<name>.app
+      # zipped). This can't be installed as-is - iOS refuses any unsigned
+      # binary - but it's exactly the input Sideloadly / AltStore expect:
+      # both tools re-sign a plain IPA like this with the user's own free
+      # Apple ID, no Xcode or Mac required for Sideloadly (works from
+      # Windows too). See ios/README.md "Dağıtım" for the sideload steps.
+      - name: Resolve version and package IPA
+        id: meta
+        if: github.event_name != 'pull_request'
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -oP '(?<=MARKETING_VERSION: ")[^"]+' project.yml)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          APP_PATH="build/Build/Products/Release-iphoneos/DayAtlas.app"
+          test -d "$APP_PATH"
+          rm -rf Payload DayAtlas.ipa
+          mkdir Payload
+          cp -r "$APP_PATH" Payload/
+          zip -r -y -q DayAtlas.ipa Payload
+          ls -lh DayAtlas.ipa
+
+      # Overwrites a single rolling "ios-latest" release on every main push,
+      # mirroring android.yml's "android-latest" - one stable download link
+      # that always has the newest build. The .ipa is unsigned (see above);
+      # the release body spells out the Sideloadly/AltStore step the
+      # Android/Windows builds don't need.
+      - name: Publish latest unsigned IPA
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-latest
+          name: "DayAtlas iOS (latest, unsigned) - v${{ steps.meta.outputs.version }}"
+          body: |
+            Otomatik olarak main dalındaki en son koddan derlendi. **İmzasız**
+            bir `.ipa` — iOS imzasız hiçbir şeyi kurmaz, bu yüzden doğrudan
+            kurulamaz. Kurmak için ücretsiz bir Apple ID ile kendi imzanızı
+            atmanız gerekir:
+
+            1. [Sideloadly](https://sideloadly.io/) indirin (Windows veya Mac
+               — Xcode gerekmez), iPhone'u kabloyla bağlayın.
+            2. `DayAtlas.ipa`'yı Sideloadly'e sürükleyin, Apple ID'nizi girin,
+               **Start**.
+            3. iPhone'da Ayarlar → Genel → VPN ve Cihaz Yönetimi'nden
+               geliştirici profiline güvenin.
+            4. Ücretsiz Apple ID imzası 7 gün geçerli; süre dolunca Sideloadly
+               ile tekrar imzalayın (ya da kablosuz otomatik yenileme için
+               [AltStore](https://altstore.io/) kullanın).
+
+            Alternatifi: `ios/README.md`'deki gibi kendi Mac'inizde Xcode
+            açıp doğrudan cihaza Run etmek (XcodeGen gerekir, aynı 7 günlük
+            süre).
+          files: ios/DayAtlas.ipa
+          make_latest: false

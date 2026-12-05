@@ -94,9 +94,40 @@ doğrudan da çalışır.
 
 Android'deki gibi bir "sessiz APK indir/kur" akışı iOS'ta **mümkün değil** —
 Apple, App Store/TestFlight dışında uygulamaların kendini güncellemesine izin
-vermiyor. Şimdilik ücretsiz kişisel imzalamayla doğrudan Xcode üzerinden
-cihaza kurulum yeterli; ileride kalıcı/OTA dağıtım istenirse Apple Developer
-Program üyeliği (TestFlight) gerekecek.
+vermiyor, ve imzasız hiçbir ikiliyi çalıştırmıyor. İki seçenek var:
+
+### A) Xcode ile doğrudan cihaza (Mac gerekir)
+
+Yukarıdaki "Kurulum" bölümündeki adımlar: `xcodegen generate` → Xcode aç →
+kendi Apple ID'niz → gerçek cihaza Run. Ücretsiz imza 7 gün geçerli, süre
+dolunca tekrar Run yeterli.
+
+### B) Sideloadly / AltStore ile (Mac şart değil — MedyaAtlas'taki Android/Windows "sabit isim release" düzeniyle aynı fikir)
+
+`.github/workflows/ios.yml`, Android'in `android.yml`'deki (ve
+MedyaAtlas'ın `release-android.yml`'deki) "tek sabit isimli rolling release"
+düzenini izler: her `main` push'unda **imzasız** bir `DayAtlas.ipa` üretip
+tek bir `ios-latest` GitHub release'ine üzerine yazar — sabit indirme:
+
+https://github.com/alid67-git/DayAtlas/releases/download/ios-latest/DayAtlas.ipa
+
+Bu `.ipa` imzasız olduğu için **doğrudan kurulamaz** (iOS'un tek istisnasız
+kuralı); indirdikten sonra kendi ücretsiz Apple ID'nizle imzalamanız gerekir:
+
+1. [Sideloadly](https://sideloadly.io/) kurun (Windows veya Mac — **Xcode
+   gerekmez**), iPhone'u kabloyla bağlayın.
+2. `DayAtlas.ipa`'yı Sideloadly'e sürükleyin, Apple ID girin, **Start**.
+3. İlk açılışta iPhone Ayarlar → Genel → VPN ve Cihaz Yönetimi'nden
+   geliştirici profiline güvenin.
+4. 7 gün sonra imza süresi dolar; Sideloadly ile aynı `.ipa`'yı tekrar
+   imzalayın. Kabloya bağlamadan otomatik haftalık yenileme isteyenler
+   [AltStore](https://altstore.io/) kullanabilir (yalnızca Mac/PC'de bir kez
+   AltServer kurulumu gerekir, sonrası Wi-Fi üzerinden).
+
+İleride kalıcı/OTA dağıtım (resigning derdi olmadan) istenirse Apple
+Developer Program üyeliği (TestFlight, $99/yıl) gerekecek — `play-release.yml`
+desenindeki gibi, manuel tetiklenen ve repo secrets kullanan ayrı bir
+workflow olarak eklenebilir.
 
 ## Testler
 
