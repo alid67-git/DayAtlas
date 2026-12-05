@@ -1,0 +1,79 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # No .xcodeproj is committed (see ios/README.md) - it's generated
+      # deterministically from project.yml so there's nothing hand-edited
+      # to go stale or diverge from what a contributor's Xcode produces.
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Pick an available iPhone simulator
+        id: sim
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          NAME=$(xcrun simctl list devices available --json \
+            | python3 -c "
+import json, sys
+data = json.load(sys.stdin)
+names = [d['name'] for runtime in data['devices'].values() for d in runtime if d['name'].startswith('iPhone')]
+names.sort(key=lambda n: [int(x) if x.isdigit() else x for x in n.split()], reverse=True)
+print(names[0])
+")
+          echo "Using simulator: $NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      # Exercises the same DayLogicTests.swift suite documented in
+      # ios/README.md - distance math, Turkish day titles, JSON round-trip -
+      # so a change that breaks native parity with Android fails CI instead
+      # of being found only when someone runs it on a device.
+      - name: Run unit tests (iOS Simulator)
+        working-directory: ios
+        run: |
+          xcodebuild test \
+            -project DayAtlas.xcodeproj \
+            -scheme DayAtlas \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            CODE_SIGNING_ALLOWED=NO
+
+      # Automatic signing needs a real Apple ID/team (see ios/README.md),
+      # which CI doesn't have. Building unsigned for a real device target
+      # still catches anything that only breaks when compiling for arm64
+      # device (as opposed to the simulator's x86_64/arm64-sim slice).
+      - name: Build for a real device target (unsigned)
+        working-directory: ios
+        run: |
+          xcodebuild build \
+            -project DayAtlas.xcodeproj \
+            -scheme DayAtlas \
+            -destination "generic/platform=iOS" \
+            CODE_SIGNING_ALLOWED=NO
