@@ -40,6 +40,14 @@ Bu üçü de Android README'sindeki "OEM otomatik başlatmayı keserse
 aşamaz, yalnızca doğru izinleri istemek ve kullanıcıyı bilgilendirmek elimizde
 (bkz. Ayarlar ekranındaki "Reboot sonrası devam etme" bölümü).
 
+## CI
+
+`.github/workflows/ios.yml` her `ios/**` değişikliğinde (push + PR) macOS
+runner'da `xcodegen generate` ile projeyi üretir, `DayAtlasTests`'i simülatörde
+koşar, ve cihaz hedefi için imzasız bir derleme yapar. Bu, elde Xcode/Mac
+olmadan da native kodun derlendiğini ve testlerin geçtiğini doğrular — asıl
+cihaza kurulum (imzalama) için hâlâ aşağıdaki adımlar + kendi Mac'iniz gerekir.
+
 ## Kurulum (Xcode projesi üretme)
 
 Bu depoda hazır bir `.xcodeproj` **yok** — proje, [XcodeGen](https://github.com/yonaskolb/XcodeGen)
