@@ -124,10 +124,47 @@ kuralı); indirdikten sonra kendi ücretsiz Apple ID'nizle imzalamanız gerekir:
    [AltStore](https://altstore.io/) kullanabilir (yalnızca Mac/PC'de bir kez
    AltServer kurulumu gerekir, sonrası Wi-Fi üzerinden).
 
-İleride kalıcı/OTA dağıtım (resigning derdi olmadan) istenirse Apple
-Developer Program üyeliği (TestFlight, $99/yıl) gerekecek — `play-release.yml`
-desenindeki gibi, manuel tetiklenen ve repo secrets kullanan ayrı bir
-workflow olarak eklenebilir.
+### C) Codemagic → TestFlight (gerçek imzalı kurulum, Mac gerekmez — MedyaAtlas'taki gibi)
+
+Repo kökündeki **`codemagic.yaml`**, MedyaAtlas'ın `ios-testflight`
+workflow'uyla birebir aynı desen: [Codemagic](https://codemagic.io/) bir Mac
+build makinesi + App Store Connect API entegrasyonuyla imzalamayı,
+derlemeyi ve TestFlight'a yüklemeyi tek seferde yapar — A ve B'nin aksine
+7 günde bir yeniden imzalama derdi yok, gerçek TestFlight uygulaması gibi
+kurulur (App Store uygulamasından güncellenir).
+
+Fark: MedyaAtlas Flutter (`flutter build ipa`, CocoaPods, `Runner.xcworkspace`);
+DayAtlas native Swift (XcodeGen + düz `xcodebuild`/`xcode-project build-ipa`,
+CocoaPods yok). `codemagic.yaml` bunun için üç ek adım atıyor: XcodeGen kurup
+`ios/project.yml`'den projeyi üretiyor, ve her TestFlight yüklemesinden önce
+build numarasını (`CURRENT_PROJECT_VERSION`) App Store Connect'teki son
+build'e göre otomatik artırıyor (Apple aynı numarayı iki kez kabul etmiyor).
+
+Gereken (bir kerelik, Codemagic/Apple Developer hesabınızda — bunlar bu
+depodan veya CI'dan yapılamaz, MedyaAtlas için zaten yaptıysanız çoğu
+yeniden kullanılabilir):
+
+1. Apple Developer Program üyeliği ($99/yıl) — MedyaAtlas'takiyle aynı hesap
+   kullanılabilir.
+2. Codemagic'te DayAtlas reposunu yeni bir "app" olarak bağlayın.
+3. App Store Connect entegrasyonu: Codemagic → Teams → Integrations → App
+   Store Connect, MedyaAtlas'ta kullandığınız **"Codemagic"** adlı
+   entegrasyonu seçin (takım genelinde tek entegrasyon, tüm app'ler
+   paylaşır — yeniden kurmanıza gerek yok).
+4. `code-signing` environment group: Codemagic'te bu grup takım/kullanıcı
+   seviyesinde zaten varsa (MedyaAtlas'tan) DayAtlas app'ine de otomatik
+   görünür; yoksa `CERTIFICATE_PRIVATE_KEY` içeren grubu burada da tanımlayın.
+5. App Store Connect'te `com.dayatlas.app` için bir App ID/App kaydı
+   gerekir — `fetch-signing-files --create` adımı sertifika/profili
+   otomatik oluşturur, ama App Store Connect'teki **App** kaydını (ad,
+   SKU, bundle ID seçimi) elle bir kez oluşturmanız gerekebilir.
+6. Codemagic UI'dan workflow'u (`ios-testflight`) tetikleyin; başarılı
+   build TestFlight'a düşer, telefonunuzda **TestFlight** uygulamasından
+   kurup güncelleyebilirsiniz.
+
+İleride App Store'a (TestFlight değil, herkese açık) yayınlamak isterseniz
+`submit_to_app_store: true` + App Store inceleme süreci gerekir — şimdilik
+`false`.
 
 ## Testler
 
