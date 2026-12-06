@@ -95,10 +95,11 @@ workflows:
           if [ -n "${REGISTER_DEVICE_UDID:-}" ]; then
             NAME="${REGISTER_DEVICE_NAME:-DayAtlas iPhone}"
             echo "Registering device $NAME ($REGISTER_DEVICE_UDID)"
-            app-store-connect devices create \
+            app-store-connect devices register \
               --platform IOS \
               --udid "$REGISTER_DEVICE_UDID" \
-              --name "$NAME" || true
+              --name "$NAME" \
+              --ignore-registration-errors || true
           else
             echo "REGISTER_DEVICE_UDID not set — using devices already in the Apple Developer portal"
           fi
