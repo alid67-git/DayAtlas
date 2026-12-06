@@ -48,6 +48,11 @@ object UpdateInstaller {
     @Volatile
     private var watchRunnable: Runnable? = null
 
+    /** Allow Settings “İndir” to re-offer the installer after a failed attempt. */
+    fun resetInstallOfferLatch() {
+        offeredInstallUiThisProcess = false
+    }
+
     /**
      * [silent] suppresses toast prompts only. Install UI is always attempted
      * (startActivity + tap-to-install notification) — background restrictions
@@ -79,12 +84,18 @@ object UpdateInstaller {
         val target = File(dir, FILE_NAME)
         if (target.exists()) target.delete()
 
+        // Keep the task alive while DownloadManager + installer run — otherwise
+        // RecentsHider can kill us mid-download and Settings never resumes.
+        if (!silent) {
+            RecentsHider.retainForExternalNavigation()
+        }
+
         val request = DownloadManager.Request(Uri.parse(info.downloadUrl))
             .setTitle(appContext.getString(R.string.update_downloading_title, info.version))
             .setNotificationVisibility(
                 DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
             )
-            .setDestinationUri(Uri.fromFile(target))
+            .setDestinationInExternalFilesDir(appContext, "apk", FILE_NAME)
             .setMimeType("application/vnd.android.package-archive")
 
         val manager = appContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
@@ -225,7 +236,15 @@ object UpdateInstaller {
                     }
                     isDownloadFailed(appContext, downloadId) -> {
                         watchRunnable = null
+                        val silent = prefs.pendingUpdateSilent
                         prefs.clearPendingUpdate()
+                        if (!silent) {
+                            Toast.makeText(
+                                appContext,
+                                R.string.update_download_failed,
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
                     }
                     System.currentTimeMillis() - startedAt > POLL_MAX_MS -> {
                         watchRunnable = null
