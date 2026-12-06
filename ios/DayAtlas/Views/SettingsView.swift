@@ -11,11 +11,14 @@ struct SettingsView: View {
     @ObservedObject private var locationTracker = LocationTracker.shared
     @State private var dailyMode = AppPrefs.shared.dailyMode
     @State private var interval = AppPrefs.shared.intervalMinutes
-    @State private var showImporter = false
+    @State private var showFileImporter = false
+    @State private var showFolderImporter = false
     @State private var pendingCandidates: [DayRestore.Candidate] = []
     @State private var showConflictConfirm = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
+    @State private var importProgress: DayRestore.Progress?
+    @State private var isImportBusy = false
 
     private var gpxType: UTType {
         UTType(filenameExtension: "gpx") ?? .xml
@@ -67,8 +70,20 @@ struct SettingsView: View {
 
                 Section {
                     Button("JSON veya GPX seç…") {
-                        showImporter = true
+                        showFileImporter = true
                     }
+                    .disabled(isImportBusy)
+
+                    Button("Klasör tara (Drive / Dosyalar)…") {
+                        showFolderImporter = true
+                    }
+                    .disabled(isImportBusy)
+
+                    Button("Uygulama belgelerini tara") {
+                        scanAppDocuments()
+                    }
+                    .disabled(isImportBusy)
+
                     if let statusMessage {
                         Text(statusMessage)
                             .font(.footnote)
@@ -77,7 +92,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Android / yedek geri yükle")
                 } footer: {
-                    Text("Android Drive yedeğindeki yyyy-MM-dd.gpx veya .json dosyalarını seç. Aynı gün telefonda varsa üzerine yazılır.")
+                    Text("Tek tek dosya seçebilir, Drive/Dosyalar’dan bir klasörün tamamını tarayabilir veya Dosyalar uygulamasıyla DayAtlas belgelerine koyduğunuz yyyy-MM-dd.gpx / .json dosyalarını tarayabilirsiniz. Tarama ve yazma sırasında ilerleme gösterilir.")
                 }
 
                 Section("Reboot sonrası devam etme — iOS kısıtları") {
@@ -101,28 +116,59 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Kapat") { dismiss() }
+                        .disabled(isImportBusy)
                 }
             }
             .fileImporter(
-                isPresented: $showImporter,
+                isPresented: $showFileImporter,
                 allowedContentTypes: [.json, gpxType],
                 allowsMultipleSelection: true
             ) { result in
-                handleImport(result)
+                handleFilePick(result)
+            }
+            .fileImporter(
+                isPresented: $showFolderImporter,
+                allowedContentTypes: [.folder],
+                allowsMultipleSelection: false
+            ) { result in
+                handleFolderPick(result)
             }
             .alert("Mevcut günlerin üzerine yazılsın mı?", isPresented: $showConflictConfirm) {
                 Button("İptal", role: .cancel) {
                     pendingCandidates = []
                 }
                 Button("Üzerine yaz", role: .destructive) {
-                    finishImport(pendingCandidates.map(\.incoming))
+                    let records = pendingCandidates.map(\.incoming)
                     pendingCandidates = []
+                    finishImport(records)
                 }
             } message: {
                 let conflicts = pendingCandidates.filter(\.hasLocalTrack)
                 let labels = conflicts.prefix(5).map(\.dateIso).joined(separator: ", ")
                 let more = conflicts.count > 5 ? "…" : ""
                 Text("\(conflicts.count) günde zaten rota var (\(labels)\(more)). Devam edersen Android yedeği geçerli olur.")
+            }
+            .overlay {
+                if let importProgress {
+                    ZStack {
+                        Color.black.opacity(0.35).ignoresSafeArea()
+                        VStack(spacing: 14) {
+                            ProgressView(
+                                value: Double(importProgress.current),
+                                total: Double(max(importProgress.total, 1)),
+                            )
+                            .progressViewStyle(.linear)
+                            Text(importProgress.label)
+                                .font(.subheadline.weight(.semibold))
+                                .multilineTextAlignment(.center)
+                        }
+                        .padding(20)
+                        .frame(maxWidth: 280)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(importProgress.label)
+                }
             }
         }
     }
@@ -138,33 +184,95 @@ struct SettingsView: View {
         }
     }
 
-    private func handleImport(_ result: Result<[URL], Error>) {
+    private func handleFilePick(_ result: Result<[URL], Error>) {
         switch result {
         case .failure(let error):
             statusIsError = true
             statusMessage = "Seçim iptal / hata: \(error.localizedDescription)"
         case .success(let urls):
-            let candidates = DayRestore.candidates(fromFileURLs: urls)
-            if candidates.isEmpty {
-                statusIsError = true
-                statusMessage = "Geçerli gün dosyası bulunamadı (yyyy-MM-dd.gpx / .json)."
-                return
-            }
-            let conflicts = candidates.filter(\.hasLocalTrack)
-            if conflicts.isEmpty {
-                finishImport(candidates.map(\.incoming))
-            } else {
-                pendingCandidates = candidates
-                showConflictConfirm = true
+            runImportScan {
+                DayRestore.candidates(fromFileURLs: urls, progress: reportProgress)
             }
         }
     }
 
-    private func finishImport(_ records: [DayRecord]) {
-        let count = DayRestore.apply(records)
+    private func handleFolderPick(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            statusIsError = true
+            statusMessage = "Klasör seçimi iptal / hata: \(error.localizedDescription)"
+        case .success(let urls):
+            guard let folder = urls.first else {
+                statusIsError = true
+                statusMessage = "Klasör seçilmedi."
+                return
+            }
+            runImportScan {
+                DayRestore.candidates(fromDirectoryURL: folder, progress: reportProgress)
+            }
+        }
+    }
+
+    private func scanAppDocuments() {
+        runImportScan {
+            let files = DayRestore.dayFileURLsInAppDocuments()
+            DayRestore.candidates(fromFileURLs: files, progress: reportProgress)
+        }
+    }
+
+    private func runImportScan(_ work: @escaping () -> [DayRestore.Candidate]) {
+        guard !isImportBusy else { return }
+        isImportBusy = true
+        statusMessage = nil
         statusIsError = false
-        statusMessage = "\(count) gün geri yüklendi."
-        NotificationCenter.default.post(name: .dayAtlasDaysDidChange, object: nil)
+        importProgress = DayRestore.Progress(phase: .scanning, current: 0, total: 0)
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let candidates = work()
+            DispatchQueue.main.async {
+                importProgress = nil
+                isImportBusy = false
+                presentCandidates(candidates)
+            }
+        }
+    }
+
+    private func presentCandidates(_ candidates: [DayRestore.Candidate]) {
+        if candidates.isEmpty {
+            statusIsError = true
+            statusMessage = "Geçerli gün dosyası bulunamadı (yyyy-MM-dd.gpx / .json)."
+            return
+        }
+        let conflicts = candidates.filter(\.hasLocalTrack)
+        if conflicts.isEmpty {
+            finishImport(candidates.map(\.incoming))
+        } else {
+            pendingCandidates = candidates
+            showConflictConfirm = true
+        }
+    }
+
+    private func finishImport(_ records: [DayRecord]) {
+        guard !isImportBusy else { return }
+        isImportBusy = true
+        importProgress = DayRestore.Progress(phase: .writing, current: 0, total: records.count)
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let count = DayRestore.apply(records, progress: reportProgress)
+            DispatchQueue.main.async {
+                importProgress = nil
+                isImportBusy = false
+                statusIsError = false
+                statusMessage = "\(count) gün geri yüklendi."
+                NotificationCenter.default.post(name: .dayAtlasDaysDidChange, object: nil)
+            }
+        }
+    }
+
+    private func reportProgress(_ progress: DayRestore.Progress) {
+        DispatchQueue.main.async {
+            importProgress = progress
+        }
     }
 }
 

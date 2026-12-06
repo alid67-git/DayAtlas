@@ -1,5 +1,11 @@
 # Changelog
 
+## iOS 0.3.0 — 2026-12-06
+
+- **Tam klasör / belgeler taraması:** Ayarlar’da Drive/Dosyalar klasörü veya
+  uygulama belgelerindeki tüm `yyyy-MM-dd.gpx` / `.json` dosyaları taranır.
+- **Tarama ilerlemesi:** “Taranıyor X / Y” ve “Yazılıyor X / Y” göstergesi.
+
 ## 1.1.45 — 2026-12-03
 
 - **GPX / yedek yükleme göstergesi:** Tarama ve yazma sırasında kapanmayan

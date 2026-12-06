@@ -73,4 +73,29 @@ final class DayRestoreTests: XCTestCase {
         XCTAssertEqual("2026-11-07", DayRestore.dateIsoFromFileName("/tmp/2026-11-07.json"))
         XCTAssertNil(DayRestore.dateIsoFromFileName("notes.txt"))
     }
+
+    func testProgressLabelsShowCounts() {
+        let scan = DayRestore.Progress(phase: .scanning, current: 3, total: 10)
+        XCTAssertEqual("Taranıyor 3 / 10", scan.label)
+        let write = DayRestore.Progress(phase: .writing, current: 2, total: 5)
+        XCTAssertEqual("Yazılıyor 2 / 5", write.label)
+    }
+
+    func testDayFileURLsFindsGpxInFolder() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dayrestore-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let gpx = root.appendingPathComponent("2026-12-02.gpx")
+        try "<?xml version=\"1.0\"?><gpx></gpx>".write(to: gpx, atomically: true, encoding: .utf8)
+        try "hello".write(
+            to: root.appendingPathComponent("notes.txt"),
+            atomically: true,
+            encoding: .utf8,
+        )
+
+        let found = DayRestore.dayFileURLs(inDirectory: root)
+        XCTAssertEqual(["2026-12-02.gpx"], found.map(\.lastPathComponent))
+    }
 }
