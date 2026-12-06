@@ -80,15 +80,16 @@ Xcode açılınca:
 
 ## Android yedeğini geri yükleme
 
-Ayarlar → **Android / yedek geri yükle** → `JSON veya GPX seç…`.
+Ayarlar → **Android / yedek geri yükle**:
 
-Android Drive klasöründeki `yyyy-MM-dd.gpx` (veya `.json`) dosyalarını
-çoklu seç; iOS bunları `Documents/days/` altına yazar. Aynı gün telefonda
-zaten varsa onay sorulur, üzerine yazılır.
+1. `JSON veya GPX seç…` — tek / çoklu dosya
+2. `Klasör tara (Drive / Dosyalar)…` — seçilen klasördeki tüm
+   `yyyy-MM-dd.gpx` / `.json` (Android Drive yedeğinin tamamı)
+3. `Uygulama belgelerini tara` — Dosyalar uygulamasıyla DayAtlas
+   belgelerine koyduğunuz gün dosyaları (`UIFileSharingEnabled`)
 
-Dosyalar uygulamasından DayAtlas klasörüne de kopyalayabilirsiniz
-(`UIFileSharingEnabled`); geri yükleme seçici Drive / İndirilenler’den
-doğrudan da çalışır.
+Tarama ve yazma sırasında **Taranıyor X / Y** / **Yazılıyor X / Y**
+gösterilir. Aynı gün telefonda zaten varsa onay sorulur, üzerine yazılır.
 
 ## Dağıtım / güncelleme
 

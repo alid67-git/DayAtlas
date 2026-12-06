@@ -21,6 +21,31 @@ enum DayRestore {
         }
     }
 
+    /// Scan / apply progress for Settings UI (“Taranıyor 12 / 87”).
+    struct Progress: Equatable {
+        enum Phase: Equatable {
+            case scanning
+            case writing
+        }
+
+        var phase: Phase
+        var current: Int
+        var total: Int
+
+        var label: String {
+            switch phase {
+            case .scanning:
+                return total > 0
+                    ? "Taranıyor \(current) / \(total)"
+                    : "Taranıyor…"
+            case .writing:
+                return total > 0
+                    ? "Yazılıyor \(current) / \(total)"
+                    : "Yazılıyor…"
+            }
+        }
+    }
+
     static func dateIsoFromFileName(_ name: String?) -> String? {
         guard let name, !name.isEmpty else { return nil }
         let base = (name as NSString).lastPathComponent
@@ -42,6 +67,44 @@ enum DayRestore {
         ).iso
     }
 
+    /// Recursively lists `yyyy-MM-dd.gpx` / `.json` under [root].
+    /// Skips the live `days/` store so we do not re-import ourselves.
+    static func dayFileURLs(inDirectory root: URL) -> [URL] {
+        let fm = FileManager.default
+        let daysDir = DayStore.shared.daysDirectory.standardizedFileURL
+        var out: [URL] = []
+        guard let enumerator = fm.enumerator(
+            at: root,
+            includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey],
+            options: [.skipsHiddenFiles],
+        ) else {
+            return []
+        }
+        for case let url as URL in enumerator {
+            let std = url.standardizedFileURL
+            if std.path.hasPrefix(daysDir.path + "/") || std == daysDir {
+                // Do not walk / re-parse the live day store.
+                if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                    enumerator.skipDescendants()
+                }
+                continue
+            }
+            guard dateIsoFromFileName(url.lastPathComponent) != nil else { continue }
+            let isFile = (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
+            if isFile {
+                out.append(url)
+            }
+        }
+        return out.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    /// Day files dropped into the app’s Documents (Files sharing), not under `days/`.
+    static func dayFileURLsInAppDocuments() -> [URL] {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? DayStore.shared.daysDirectory.deletingLastPathComponent()
+        return dayFileURLs(inDirectory: docs)
+    }
+
     static func candidate(fromFileURL url: URL) -> Candidate? {
         let accessed = url.startAccessingSecurityScopedResource()
         defer {
@@ -60,19 +123,43 @@ enum DayRestore {
         return candidateFromGpx(preferred: preferred, raw: raw)
     }
 
-    static func candidates(fromFileURLs urls: [URL]) -> [Candidate] {
+    static func candidates(
+        fromFileURLs urls: [URL],
+        progress: ((Progress) -> Void)? = nil,
+    ) -> [Candidate] {
         var byDate: [String: Candidate] = [:]
-        for url in urls {
+        let total = urls.count
+        for (index, url) in urls.enumerated() {
+            progress?(Progress(phase: .scanning, current: index + 1, total: total))
             guard let candidate = candidate(fromFileURL: url) else { continue }
             byDate[candidate.dateIso] = candidate
         }
         return byDate.values.sorted { $0.dateIso < $1.dateIso }
     }
 
+    /// Folder pick (Drive / Files): security-scoped root → all day files → candidates.
+    static func candidates(
+        fromDirectoryURL root: URL,
+        progress: ((Progress) -> Void)? = nil,
+    ) -> [Candidate] {
+        let accessed = root.startAccessingSecurityScopedResource()
+        defer {
+            if accessed { root.stopAccessingSecurityScopedResource() }
+        }
+        let files = dayFileURLs(inDirectory: root)
+        return candidates(fromFileURLs: files, progress: progress)
+    }
+
     @discardableResult
-    static func apply(_ records: [DayRecord]) -> Int {
+    static func apply(
+        _ records: [DayRecord],
+        progress: ((Progress) -> Void)? = nil,
+    ) -> Int {
         var count = 0
-        for record in records where !record.points.isEmpty || !record.date.isEmpty {
+        let total = records.count
+        for (index, record) in records.enumerated() {
+            progress?(Progress(phase: .writing, current: index + 1, total: total))
+            guard !record.points.isEmpty || !record.date.isEmpty else { continue }
             DayStore.shared.replaceDay(record)
             count += 1
         }
