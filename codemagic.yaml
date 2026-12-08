@@ -132,6 +132,118 @@ workflows:
           xcode-project build-ipa \
             --project "$XCODE_PROJECT" \
             --scheme "$XCODE_SCHEME"
+
+      # iPhone Safari Codemagic artifact indirmesi sık 0 KB oluyor.
+      # IPA + OTA manifest'i public GitHub Release'e koyup itms-services
+      # linki basıyoruz. Gerekli: Codemagic env group `code-signing` içinde
+      # GH_PAT (public repo için `public_repo` yeterli) veya GITHUB_TOKEN.
+      - name: Publish OTA install link (GitHub Release)
+        script: |
+          set -euo pipefail
+          IPA=$(ls ios/build/ios/ipa/*.ipa | head -1)
+          test -n "$IPA"
+          echo "IPA=$IPA ($(wc -c < "$IPA") bytes)"
+
+          TOKEN="${GH_PAT:-${GITHUB_TOKEN:-${CM_GITHUB_ACCESS_TOKEN:-}}}"
+          if [ -z "$TOKEN" ]; then
+            echo "ERROR: GH_PAT / GITHUB_TOKEN yok."
+            echo "Codemagic → Environment variables → code-signing grubuna"
+            echo "GH_PAT ekleyin (GitHub classic token, public_repo scope)."
+            exit 1
+          fi
+          export GITHUB_TOKEN="$TOKEN"
+          export GH_TOKEN="$TOKEN"
+
+          APP_PLIST="ios/build/ios/iphoneos/DayAtlas.app/Info.plist"
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PLIST" 2>/dev/null || echo "0.0.0")
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PLIST" 2>/dev/null || echo "${CM_BUILD_ID:-1}")
+          TAG=ios-adhoc-latest
+          IPA_URL="https://github.com/alid67-git/DayAtlas/releases/download/${TAG}/DayAtlas.ipa"
+          MANIFEST_URL="https://github.com/alid67-git/DayAtlas/releases/download/${TAG}/manifest.plist"
+          INSTALL_PAGE="https://alid67-git.github.io/DayAtlas/install-adhoc.html"
+          export MANIFEST_URL
+
+          OUT=$(mktemp -d)
+          cp "$IPA" "$OUT/DayAtlas.ipa"
+
+          python3 -c '
+          import pathlib, os, urllib.parse, sys
+          out_dir, ipa_url, bundle_id, version, build, install_page = sys.argv[1:7]
+          manifest_url = os.environ["MANIFEST_URL"]
+          plist = f"""<?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>items</key>
+            <array>
+              <dict>
+                <key>assets</key>
+                <array>
+                  <dict>
+                    <key>kind</key>
+                    <string>software-package</string>
+                    <key>url</key>
+                    <string>{ipa_url}</string>
+                  </dict>
+                </array>
+                <key>metadata</key>
+                <dict>
+                  <key>bundle-identifier</key>
+                  <string>{bundle_id}</string>
+                  <key>bundle-version</key>
+                  <string>{version} ({build})</string>
+                  <key>kind</key>
+                  <string>software</string>
+                  <key>title</key>
+                  <string>DayAtlas</string>
+                </dict>
+              </dict>
+            </array>
+          </dict>
+          </plist>
+          """
+          # Dedent XML lines that were indented for readability in this string.
+          lines = []
+          for line in plist.splitlines():
+            lines.append(line[10:] if line.startswith("          ") else line)
+          pathlib.Path(out_dir, "manifest.plist").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          itms = "itms-services://?action=download-manifest&url=" + urllib.parse.quote(manifest_url, safe="")
+          pathlib.Path(out_dir, "INSTALL.txt").write_text(
+            f"DayAtlas Ad Hoc OTA\nVersion: {version} ({build})\n\n"
+            f"1) iPhone Safari: {install_page}\n"
+            f"2) Install\n"
+            f"3) Settings → General → VPN & Device Management → Trust\n\n"
+            f"Direct: {itms}\n",
+            encoding="utf-8",
+          )
+          pathlib.Path("/tmp/DAYATLAS_ITMS_URL.txt").write_text(itms + "\n", encoding="utf-8")
+          print("ITMS:", itms)
+          ' "$OUT" "$IPA_URL" "$BUNDLE_ID" "$VERSION" "$BUILD" "$INSTALL_PAGE"
+
+          if gh release view "$TAG" --repo alid67-git/DayAtlas >/dev/null 2>&1; then
+            gh release delete "$TAG" --repo alid67-git/DayAtlas --yes --cleanup-tag || true
+          fi
+          gh release create "$TAG" \
+            --repo alid67-git/DayAtlas \
+            --title "DayAtlas iOS Ad Hoc (latest)" \
+            --notes "Ad Hoc IPA for registered devices. Open ${INSTALL_PAGE} on iPhone Safari to install." \
+            "$OUT/DayAtlas.ipa" \
+            "$OUT/manifest.plist" \
+            "$OUT/INSTALL.txt"
+
+          echo "=========================================="
+          echo "INSTALL PAGE: ${INSTALL_PAGE}"
+          cat /tmp/DAYATLAS_ITMS_URL.txt
+          echo "=========================================="
+          cp "$OUT/INSTALL.txt" /tmp/DAYATLAS_ADHOC_INSTALL.txt
     artifacts:
       - ios/build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
+      - /tmp/DAYATLAS_ADHOC_INSTALL.txt
+    publishing:
+      email:
+        recipients:
+          - alid67@gmail.com
+        notify:
+          success: true
+          failure: true
