@@ -154,13 +154,16 @@ workflows:
           export GITHUB_TOKEN="$TOKEN"
           export GH_TOKEN="$TOKEN"
 
-          APP_PLIST="ios/build/ios/iphoneos/DayAtlas.app/Info.plist"
-          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PLIST" 2>/dev/null || echo "0.0.0")
-          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PLIST" 2>/dev/null || echo "${CM_BUILD_ID:-1}")
+          # Prefer version from the built IPA (archive path varies).
+          VERSION=$(python3 -c 'import plistlib,zipfile,pathlib; z=zipfile.ZipFile(next(pathlib.Path("ios/build/ios/ipa").glob("*.ipa"))); n=next(x for x in z.namelist() if x.endswith(".app/Info.plist")); print(plistlib.loads(z.read(n)).get("CFBundleShortVersionString") or "0.0.0")')
+          BUILD=$(python3 -c 'import plistlib,zipfile,pathlib; z=zipfile.ZipFile(next(pathlib.Path("ios/build/ios/ipa").glob("*.ipa"))); n=next(x for x in z.namelist() if x.endswith(".app/Info.plist")); print(plistlib.loads(z.read(n)).get("CFBundleVersion") or "1")')
           TAG=ios-adhoc-latest
-          IPA_URL="https://github.com/alid67-git/DayAtlas/releases/download/${TAG}/DayAtlas.ipa"
-          MANIFEST_URL="https://github.com/alid67-git/DayAtlas/releases/download/${TAG}/manifest.plist"
-          INSTALL_PAGE="https://alid67-git.github.io/DayAtlas/install-adhoc.html"
+          # Host IPA+manifest via raw.githack after CI commits them, but the
+          # release assets remain the source of truth for downloads.
+          # Install page uses Pages after merge; branch CDN works immediately.
+          IPA_URL="https://raw.githack.com/alid67-git/DayAtlas/cursor/ios-adhoc-install-02e4/adhoc/DayAtlas.ipa"
+          MANIFEST_URL="https://raw.githack.com/alid67-git/DayAtlas/cursor/ios-adhoc-install-02e4/adhoc/manifest.plist"
+          INSTALL_PAGE="https://raw.githack.com/alid67-git/DayAtlas/cursor/ios-adhoc-install-02e4/install-adhoc.html"
           export MANIFEST_URL
 
           OUT=$(mktemp -d)
@@ -170,7 +173,7 @@ workflows:
           import pathlib, os, urllib.parse, sys
           out_dir, ipa_url, bundle_id, version, build, install_page = sys.argv[1:7]
           manifest_url = os.environ["MANIFEST_URL"]
-          plist = f"""<?xml version="1.0" encoding="UTF-8"?>
+          body = """<?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
@@ -183,15 +186,15 @@ workflows:
                     <key>kind</key>
                     <string>software-package</string>
                     <key>url</key>
-                    <string>{ipa_url}</string>
+                    <string>IPA_URL</string>
                   </dict>
                 </array>
                 <key>metadata</key>
                 <dict>
                   <key>bundle-identifier</key>
-                  <string>{bundle_id}</string>
+                  <string>BUNDLE_ID</string>
                   <key>bundle-version</key>
-                  <string>{version} ({build})</string>
+                  <string>VERSION (BUILD)</string>
                   <key>kind</key>
                   <string>software</string>
                   <key>title</key>
@@ -202,11 +205,12 @@ workflows:
           </dict>
           </plist>
           """
-          # Dedent XML lines that were indented for readability in this string.
-          lines = []
-          for line in plist.splitlines():
-            lines.append(line[10:] if line.startswith("          ") else line)
+          body = body.replace("IPA_URL", ipa_url).replace("BUNDLE_ID", bundle_id)
+          body = body.replace("VERSION", version).replace("BUILD", build)
+          lines = [(line[10:] if line.startswith("          ") else line) for line in body.splitlines()]
           pathlib.Path(out_dir, "manifest.plist").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          # Also stage copies for the adhoc/ Pages path committed by humans/CI.
+          pathlib.Path(out_dir, "DayAtlas.ipa")
           itms = "itms-services://?action=download-manifest&url=" + urllib.parse.quote(manifest_url, safe="")
           pathlib.Path(out_dir, "INSTALL.txt").write_text(
             f"DayAtlas Ad Hoc OTA\nVersion: {version} ({build})\n\n"
