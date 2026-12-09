@@ -65,3 +65,189 @@ workflows:
         auth: integration
         submit_to_testflight: true
         submit_to_app_store: false
+
+  # TestFlight beta-contract hatası / davet maili gelmiyorsa: Ad Hoc IPA.
+  # Önkoşul: iPhone UDID Apple Developer → Devices'a ekli olmalı
+  # (veya aşağıdaki REGISTER_DEVICE_UDID env var ile build sırasında eklenir).
+  # Kurulum: Codemagic artifact IPA → Diawi / Apple Configurator / Finder.
+  ios-adhoc:
+    name: iOS Ad Hoc Install
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Codemagic
+    environment:
+      groups:
+        - code-signing
+      vars:
+        BUNDLE_ID: com.dayatlas.app
+        XCODE_PROJECT: DayAtlas.xcodeproj
+        XCODE_SCHEME: DayAtlas
+        # Codemagic UI → Environment variables: REGISTER_DEVICE_UDID + REGISTER_DEVICE_NAME
+        # (opsiyonel; portalda cihaz zaten varsa boş bırakın)
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+
+      - name: Register iPhone for Ad Hoc (optional)
+        script: |
+          if [ -n "${REGISTER_DEVICE_UDID:-}" ]; then
+            NAME="${REGISTER_DEVICE_NAME:-DayAtlas iPhone}"
+            echo "Registering device $NAME ($REGISTER_DEVICE_UDID)"
+            app-store-connect devices register \
+              --platform IOS \
+              --udid "$REGISTER_DEVICE_UDID" \
+              --name "$NAME" \
+              --ignore-registration-errors || true
+          else
+            echo "REGISTER_DEVICE_UDID not set — using devices already in the Apple Developer portal"
+          fi
+
+      - name: Generate Xcode project
+        script: |
+          cd ios
+          xcodegen generate
+
+      - name: Set up keychain
+        script: keychain initialize
+
+      - name: Fetch Ad Hoc signing files from Apple
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_ADHOC \
+            --create
+
+      - name: Add certificates to keychain
+        script: keychain add-certificates
+
+      - name: Set up code signing on Xcode project
+        script: |
+          cd ios
+          xcode-project use-profiles
+
+      - name: Build Ad Hoc IPA
+        script: |
+          cd ios
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+
+      # iPhone Safari Codemagic artifact indirmesi sık 0 KB oluyor.
+      # IPA + OTA manifest'i public GitHub Release'e koyup itms-services
+      # linki basıyoruz. Gerekli: Codemagic env group `code-signing` içinde
+      # GH_PAT (public repo için `public_repo` yeterli) veya GITHUB_TOKEN.
+      - name: Publish OTA install link (GitHub Release)
+        script: |
+          set -euo pipefail
+          IPA=$(ls ios/build/ios/ipa/*.ipa | head -1)
+          test -n "$IPA"
+          echo "IPA=$IPA ($(wc -c < "$IPA") bytes)"
+
+          TOKEN="${GH_PAT:-${GITHUB_TOKEN:-${CM_GITHUB_ACCESS_TOKEN:-}}}"
+          if [ -z "$TOKEN" ]; then
+            echo "ERROR: GH_PAT / GITHUB_TOKEN yok."
+            echo "Codemagic → Environment variables → code-signing grubuna"
+            echo "GH_PAT ekleyin (GitHub classic token, public_repo scope)."
+            exit 1
+          fi
+          export GITHUB_TOKEN="$TOKEN"
+          export GH_TOKEN="$TOKEN"
+
+          # Prefer version from the built IPA (archive path varies).
+          VERSION=$(python3 -c 'import plistlib,zipfile,pathlib; z=zipfile.ZipFile(next(pathlib.Path("ios/build/ios/ipa").glob("*.ipa"))); n=next(x for x in z.namelist() if x.endswith(".app/Info.plist")); print(plistlib.loads(z.read(n)).get("CFBundleShortVersionString") or "0.0.0")')
+          BUILD=$(python3 -c 'import plistlib,zipfile,pathlib; z=zipfile.ZipFile(next(pathlib.Path("ios/build/ios/ipa").glob("*.ipa"))); n=next(x for x in z.namelist() if x.endswith(".app/Info.plist")); print(plistlib.loads(z.read(n)).get("CFBundleVersion") or "1")')
+          TAG=ios-adhoc-latest
+          # Host IPA+manifest via raw.githack after CI commits them, but the
+          # release assets remain the source of truth for downloads.
+          # Install page uses Pages after merge; branch CDN works immediately.
+          IPA_URL="https://raw.githack.com/alid67-git/DayAtlas/cursor/ios-adhoc-install-02e4/adhoc/DayAtlas.ipa"
+          MANIFEST_URL="https://raw.githack.com/alid67-git/DayAtlas/cursor/ios-adhoc-install-02e4/adhoc/manifest.plist"
+          INSTALL_PAGE="https://raw.githack.com/alid67-git/DayAtlas/cursor/ios-adhoc-install-02e4/install-adhoc.html"
+          export MANIFEST_URL
+
+          OUT=$(mktemp -d)
+          cp "$IPA" "$OUT/DayAtlas.ipa"
+
+          python3 -c '
+          import pathlib, os, urllib.parse, sys
+          out_dir, ipa_url, bundle_id, version, build, install_page = sys.argv[1:7]
+          manifest_url = os.environ["MANIFEST_URL"]
+          body = """<?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>items</key>
+            <array>
+              <dict>
+                <key>assets</key>
+                <array>
+                  <dict>
+                    <key>kind</key>
+                    <string>software-package</string>
+                    <key>url</key>
+                    <string>IPA_URL</string>
+                  </dict>
+                </array>
+                <key>metadata</key>
+                <dict>
+                  <key>bundle-identifier</key>
+                  <string>BUNDLE_ID</string>
+                  <key>bundle-version</key>
+                  <string>VERSION (BUILD)</string>
+                  <key>kind</key>
+                  <string>software</string>
+                  <key>title</key>
+                  <string>DayAtlas</string>
+                </dict>
+              </dict>
+            </array>
+          </dict>
+          </plist>
+          """
+          body = body.replace("IPA_URL", ipa_url).replace("BUNDLE_ID", bundle_id)
+          body = body.replace("VERSION", version).replace("BUILD", build)
+          lines = [(line[10:] if line.startswith("          ") else line) for line in body.splitlines()]
+          pathlib.Path(out_dir, "manifest.plist").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          # Also stage copies for the adhoc/ Pages path committed by humans/CI.
+          pathlib.Path(out_dir, "DayAtlas.ipa")
+          itms = "itms-services://?action=download-manifest&url=" + urllib.parse.quote(manifest_url, safe="")
+          pathlib.Path(out_dir, "INSTALL.txt").write_text(
+            f"DayAtlas Ad Hoc OTA\nVersion: {version} ({build})\n\n"
+            f"1) iPhone Safari: {install_page}\n"
+            f"2) Install\n"
+            f"3) Settings → General → VPN & Device Management → Trust\n\n"
+            f"Direct: {itms}\n",
+            encoding="utf-8",
+          )
+          pathlib.Path("/tmp/DAYATLAS_ITMS_URL.txt").write_text(itms + "\n", encoding="utf-8")
+          print("ITMS:", itms)
+          ' "$OUT" "$IPA_URL" "$BUNDLE_ID" "$VERSION" "$BUILD" "$INSTALL_PAGE"
+
+          if gh release view "$TAG" --repo alid67-git/DayAtlas >/dev/null 2>&1; then
+            gh release delete "$TAG" --repo alid67-git/DayAtlas --yes --cleanup-tag || true
+          fi
+          gh release create "$TAG" \
+            --repo alid67-git/DayAtlas \
+            --title "DayAtlas iOS Ad Hoc (latest)" \
+            --notes "Ad Hoc IPA for registered devices. Open ${INSTALL_PAGE} on iPhone Safari to install." \
+            "$OUT/DayAtlas.ipa" \
+            "$OUT/manifest.plist" \
+            "$OUT/INSTALL.txt"
+
+          echo "=========================================="
+          echo "INSTALL PAGE: ${INSTALL_PAGE}"
+          cat /tmp/DAYATLAS_ITMS_URL.txt
+          echo "=========================================="
+          cp "$OUT/INSTALL.txt" /tmp/DAYATLAS_ADHOC_INSTALL.txt
+    artifacts:
+      - ios/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - /tmp/DAYATLAS_ADHOC_INSTALL.txt
+    publishing:
+      email:
+        recipients:
+          - alid67@gmail.com
+        notify:
+          success: true
+          failure: true
