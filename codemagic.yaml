@@ -226,9 +226,9 @@ workflows:
           # Host IPA+manifest via raw.githack after CI commits them, but the
           # release assets remain the source of truth for downloads.
           # Install page uses Pages after merge; branch CDN works immediately.
-          IPA_URL="https://raw.githack.com/alid67-git/DayAtlas/cursor/ios-adhoc-install-02e4/adhoc/DayAtlas.ipa"
-          MANIFEST_URL="https://raw.githack.com/alid67-git/DayAtlas/cursor/ios-adhoc-install-02e4/adhoc/manifest.plist"
-          INSTALL_PAGE="https://raw.githack.com/alid67-git/DayAtlas/cursor/ios-adhoc-install-02e4/install-adhoc.html"
+          IPA_URL="https://alid67-git.github.io/DayAtlas/adhoc/DayAtlas.ipa"
+          MANIFEST_URL="https://alid67-git.github.io/DayAtlas/adhoc/manifest.plist"
+          INSTALL_PAGE="https://alid67-git.github.io/DayAtlas/install-adhoc.html"
           export MANIFEST_URL
 
           OUT=$(mktemp -d)
