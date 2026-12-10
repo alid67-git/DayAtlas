@@ -196,12 +196,17 @@ struct SettingsView: View {
                 Text("Android Drive yedeğindeki yyyy-MM-dd.gpx veya .json dosyalarını seç. Aynı gün telefonda varsa üzerine yazılır.")
             }
 
-            Section("Reboot sonrası devam etme — iOS kısıtları") {
+            Section("Arka plan / yeniden başlatma") {
                 Text("""
-                1) "Her Zaman" izni reboot'tan önce verilmiş olmalı.
-                2) Reboot sonrası dosya şifrelemesi nedeniyle telefon en az bir kez kilidi açılana kadar hiçbir konum olayı iletilmez.
-                3) Uygulamayı görev listesinden yukarı kaydırarak (force-quit) kapattıysan iOS onu konum olayı için tekrar başlatmaz — elle bir kez açman gerekir.
-                Bunlar Apple'ın platform kısıtlarıdır; DayAtlas bunları aşamaz (Android tarafındaki OEM otomatik-başlat kısıtına benzer).
+                Çalışır (Günlük mod + “Her Zaman” konum):
+                • Ana ekrana dönünce kayıt arka planda devam eder (~500 m hareketle yeni nokta).
+                • Telefonu yeniden başlatıp kilidi bir kez açınca iOS DayAtlas’ı sessizce uyandırabilir.
+
+                Çalışmaz (Apple kuralı — kodla aşılamaz):
+                • Uygulama değiştiricide yukarı kaydırıp kapatmak (force-quit): iOS konum için bir daha başlatmaz; uygulamayı elle bir kez açın.
+                • Android’deki gibi “son kullanılanlarda gizle”: iOS üçüncü parti uygulamalara bunu vermez. Gizlemeye çalışmak uygulamayı öldürmek olur ve arka plan kaydı bozulur.
+
+                İpucu: Kartı görmek normaldir; kapatmayın, sadece Home’a dönün.
                 """)
                 .font(.footnote)
                 .foregroundColor(.secondary)

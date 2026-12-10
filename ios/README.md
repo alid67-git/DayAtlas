@@ -28,29 +28,18 @@ nokta" davranışını **arka planda** birebir tekrar edemez. Ayarlar ekranında
 aralık seçimi yalnızca uygulama ön plandayken uygulanır; arka planda / kilit
 ekranındayken tetikleyici zaman değil, hareket mesafesidir.
 
-## Reboot sonrası otomatik devam etme — gerçek kısıtlar
+## Arka plan / reboot / force-quit / Recents — gerçek kısıtlar
 
-Üçüncü parti bir iOS uygulamasının Android'deki `BOOT_COMPLETED` dengi yok.
-En yakın alternatif, `startMonitoringSignificantLocationChanges()` ile
-kaydolmuş bir uygulamayı iOS'un konum olayı geldiğinde arka planda (gerekirse
-süreç ölmüşse yeniden başlatarak) uyandırmasıdır. Bunun çalışması için üç şart
-**hepsi birden** sağlanmalı:
+| Senaryo | Durum |
+| --- | --- |
+| Home’a dönmek (kart duruyor) | Çalışır — `significant-location-change` + `UIBackgroundModes: location` + **Her Zaman** |
+| Yeniden başlatma | Çalışabilir — Always önceden verilmiş + kilidi bir kez aç + force-quit yok |
+| Yukarı kaydırıp kapatmak | **Çalışmaz** — Apple force-quit sonrası konumla yeniden başlatmaz |
+| Son kullanılanlarda gizle (Android RecentsHider) | **Yok** — iOS public API vermez; UI’yi öldürmek kaydı bozar |
 
-1. **"Her Zaman" izni önceden verilmiş olmalı.** Yalnızca "Uygulamayı
-   kullanırken" izniyle, uygulama arka plana düşer düşmez konum olayları
-   durur.
-2. **Reboot sonrası cihaz en az bir kez kilidi açılmış olmalı.** Dosya
-   şifrelemesi (`NSFileProtectionComplete`) yüzünden ilk kilit açılana kadar
-   hiçbir arka plan kodu (konum olayı dahil) çalışamaz — bu iOS'un veri
-   koruma modelidir, uygulama bunu aşamaz.
-3. **Kullanıcı uygulamayı görev listesinden yukarı kaydırarak kapatmamış
-   olmalı.** Force-quit sonrası iOS o uygulamayı konum olayı için bir daha
-   yeniden başlatmaz; kullanıcı elle bir kez açana kadar.
-
-Bu üçü de Android README'sindeki "OEM otomatik başlatmayı keserse
-`BootReceiver` hiç çalışmaz" notunun iOS karşılığıdır: uygulama kodu bunları
-aşamaz, yalnızca doğru izinleri istemek ve kullanıcıyı bilgilendirmek elimizde
-(bkz. Ayarlar ekranındaki "Reboot sonrası devam etme" bölümü).
+Üçüncü parti uygulamanın Android `BOOT_COMPLETED` dengi yok; en yakın yol
+`startMonitoringSignificantLocationChanges()` ile konum uyandırmasıdır.
+Ayarlar’daki “Arka plan / yeniden başlatma” metni bunu kullanıcıya da yazar.
 
 ## CI
 

@@ -1,24 +1,26 @@
 import Foundation
 
-/// Mirrors app/src/main/java/com/dayatlas/app/location/TrackingController.kt.
+/// Mirrors Android TrackingController — daily mode / start / stop / launch resume.
 enum TrackingController {
-    /// Called from AppDelegate.didFinishLaunchingWithOptions on every launch,
-    /// including a silent relaunch that iOS performs to deliver a
-    /// significant-location-change event (which is what can happen right
-    /// after the device reboots, if the user already granted "Always" and
-    /// hasn't force-quit the app since).
-    static func onAppLaunch() {
+    /// Every process start: cold open, reboot SLC wake, or location relaunch.
+    static func onAppLaunch(launchedFromLocation: Bool = false) {
         let prefs = AppPrefs.shared
         if prefs.dailyMode {
             prefs.trackingEnabled = true
         }
-        if prefs.trackingEnabled {
+        // Location-keyed relaunches must re-arm SLC even if UI never appears.
+        if prefs.trackingEnabled || launchedFromLocation {
+            if launchedFromLocation {
+                prefs.trackingEnabled = true
+            }
             LocationTracker.shared.resume()
         }
     }
 
     static func start(sampleSoon: Bool = true) {
         AppPrefs.shared.trackingEnabled = true
+        LocationTracker.shared.requestWhenInUseAuthorization()
+        LocationTracker.shared.requestAlwaysAuthorizationIfNeeded()
         LocationTracker.shared.resume()
         if sampleSoon {
             LocationTracker.shared.sampleNow()
