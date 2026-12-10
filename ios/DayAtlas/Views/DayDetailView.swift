@@ -7,6 +7,7 @@ struct DayDetailView: View {
     @State private var showNote = false
     @State private var noteDraft = ""
     @State private var editingDwell: DwellStops.Stop?
+    @State private var editingPoint: PointEdit?
     @State private var showDwellStops = AppPrefs.shared.showDwellStops
     @State private var showJumps = false
     @State private var jumpPendingDelete: JumpFilter.Jump?
@@ -15,6 +16,9 @@ struct DayDetailView: View {
         showDwellStops ? DwellStops.find(points: record.points) : []
     }
     private var jumps: [JumpFilter.Jump] { JumpFilter.findJumps(record.points) }
+    private var noteKeys: [Int64] {
+        Array(Set(record.dwellNotes.keys).union(record.dwellPhotos.keys))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -22,8 +26,10 @@ struct DayDetailView: View {
                 points: record.points,
                 dwellStops: dwells,
                 jumps: jumps,
+                noteKeys: noteKeys,
                 onDwellTap: { editingDwell = $0 },
                 onJumpTap: { jumpPendingDelete = $0 },
+                onPointTap: { editingPoint = PointEdit(point: $0) },
             )
             .frame(maxHeight: .infinity)
             VStack(alignment: .leading, spacing: 8) {
@@ -94,9 +100,10 @@ struct DayDetailView: View {
             }
         }
         .sheet(item: $editingDwell) { stop in
-            DwellStopEditor(dateIso: dateIso, stop: stop) {
-                reload()
-            }
+            TrackNoteEditor.forDwell(dateIso: dateIso, stop: stop) { reload() }
+        }
+        .sheet(item: $editingPoint) { item in
+            TrackNoteEditor.forPoint(dateIso: dateIso, point: item.point) { reload() }
         }
         .sheet(isPresented: $showJumps) {
             JumpCleanupView(dateIso: dateIso) { reload() }

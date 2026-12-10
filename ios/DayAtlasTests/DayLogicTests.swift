@@ -168,6 +168,22 @@ final class DwellStopsTests: XCTestCase {
     }
 }
 
+final class TrackPointLookupTests: XCTestCase {
+    func testNearestWithinRadius() {
+        let points = [
+            TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil),
+            TrackPoint(timeMillis: 1, lat: 41.001, lon: 29.0, acc: nil),
+        ]
+        let hit = TrackPointLookup.nearest(points: points, lat: 41.0002, lon: 29.0)
+        XCTAssertEqual(0, hit?.index)
+    }
+
+    func testNearestOutsideRadiusIsNil() {
+        let points = [TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)]
+        XCTAssertNil(TrackPointLookup.nearest(points: points, lat: 42.0, lon: 30.0))
+    }
+}
+
 final class JumpFilterFindTests: XCTestCase {
     func testFindJumpsFlagsTeleport() {
         let a = TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)

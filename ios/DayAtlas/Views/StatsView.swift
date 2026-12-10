@@ -37,12 +37,21 @@ struct StatsView: View {
 
                 let summary = summarize(days)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    summaryCard("Gün", "\(days.count)")
+                    summaryCard("Gün", "\(summary.dayCount)")
                     summaryCard("Mesafe", DayTitle.formatDistance(summary.distance))
                     summaryCard("Nokta", "\(summary.points)")
+                    summaryCard("Max hız", SpeedStats.formatSpeed(summary.maxSpeed))
                     summaryCard("Ort. hız", SpeedStats.formatSpeed(summary.avgSpeed))
+                    summaryCard("Aktif", SpeedStats.formatActive(summary.activeMillis))
                 }
                 .padding(.horizontal)
+
+                if let best = summary.bestDayIso, let bestDay = days.first(where: { $0.date == best }) {
+                    Text("En iyi gün: \(bestDay.title) · \(DayTitle.formatDistance(summary.bestDistance))")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .padding(.horizontal)
+                }
 
                 List(days.reversed(), id: \.date) { day in
                     NavigationLink {
@@ -63,8 +72,11 @@ struct StatsView: View {
                 }
                 .listStyle(.plain)
             }
-            .navigationTitle("İstatistik")
+            .navigationTitle(L10n.t("tab_stats"))
             .onAppear { reload() }
+            .onReceive(NotificationCenter.default.publisher(for: .dayAtlasDaysDidChange)) { _ in
+                reload()
+            }
         }
     }
 
@@ -99,11 +111,34 @@ struct StatsView: View {
         }
     }
 
-    private func summarize(_ days: [DayRecord]) -> (distance: Double, points: Int, avgSpeed: Double) {
+    private func summarize(_ days: [DayRecord]) -> (
+        dayCount: Int,
+        distance: Double,
+        points: Int,
+        maxSpeed: Double,
+        avgSpeed: Double,
+        activeMillis: Int64,
+        bestDayIso: String?,
+        bestDistance: Double,
+    ) {
         let distance = days.reduce(0.0) { $0 + $1.distanceMeters }
         let points = days.reduce(0) { $0 + $1.points.count }
-        let speeds = days.map { SpeedStats.compute($0.points).avgSpeedKmh }.filter { $0 > 0 }
-        let avg = speeds.isEmpty ? 0 : speeds.reduce(0, +) / Double(speeds.count)
-        return (distance, points, avg)
+        var maxSpeed = 0.0
+        var active: Int64 = 0
+        var avgParts: [Double] = []
+        var bestIso: String?
+        var bestDist = 0.0
+        for day in days {
+            let s = SpeedStats.compute(day.points)
+            maxSpeed = max(maxSpeed, s.maxSpeedKmh)
+            active += s.activeMillis
+            if s.avgSpeedKmh > 0 { avgParts.append(s.avgSpeedKmh) }
+            if day.distanceMeters > bestDist {
+                bestDist = day.distanceMeters
+                bestIso = day.date
+            }
+        }
+        let avg = avgParts.isEmpty ? 0 : avgParts.reduce(0, +) / Double(avgParts.count)
+        return (days.count, distance, points, maxSpeed, avg, active, bestIso, bestDist)
     }
 }

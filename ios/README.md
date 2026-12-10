@@ -12,9 +12,9 @@ bir mekanizmayla çalışır, çünkü Apple ikisine de izin vermiyor.
 - **Rotalar:** gün listesi, GPX paylaş (tek gün / aralık)
 - **Diğer:** Ayarlar (dil, dwell, klasör yedek, paywall), Yardım, sürüm
 
-0.4.x ile tamamlananlar: PhotoStore UI, dwell tespit/düzenleme, 8 dil, StoreKit paywall kabuğu, Files/iCloud klasör yedek/geri yükleme, SpikeConfirm + TrackHeal + GPS atlama temizleme UI, örnekleme aralığı Android ile aynı saniye seçenekleri (10–300 sn), istatistikte “Bu ay”. Veri şeması Android JSON ile uyumlu.
+0.4.x ile tamamlananlar: PhotoStore UI, dwell + nokta notu (harita dokunuşu), 8 dil, StoreKit paywall kabuğu, Files/iCloud klasör yedek/geri yükleme, SpikeConfirm + TrackHeal + GPS atlama temizleme, örnekleme 10–300 sn, istatistik “Bu ay” + max/aktif/en iyi gün, sürüm changelog. Veri şeması Android JSON ile uyumlu.
 
-**Bilinçli platform farkları (taşınmaz):** Android batarya muafiyeti / OEM autostart / exact alarm; APK otomatik güncelleme; arka planda sabit aralıklı AlarmManager (iOS significant-location ~500 m); istatistik kartı sürükle-sırala (kozmetik); Usage/OwnerStats.
+**Bilinçli platform farkları (taşınmaz):** Android batarya muafiyeti / OEM autostart / exact alarm; APK otomatik güncelleme; arka planda sabit aralıklı AlarmManager (iOS significant-location ~500 m); istatistik kartı sürükle-sırala / ay çubukları (kozmetik); Usage/OwnerStats; Recents gizleme.
 
 
 | | Android | iOS |
