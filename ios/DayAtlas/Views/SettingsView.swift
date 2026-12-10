@@ -12,7 +12,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var locationTracker = LocationTracker.shared
     @State private var dailyMode = AppPrefs.shared.dailyMode
-    @State private var interval = AppPrefs.shared.intervalMinutes
+    @State private var interval = AppPrefs.shared.intervalSeconds
     @State private var showDwellStops = AppPrefs.shared.showDwellStops
     @State private var language = AppPrefs.shared.appLanguage
     @State private var backupEnabled = AppPrefs.shared.backupEnabled
@@ -55,16 +55,18 @@ struct SettingsView: View {
             }
 
             Section(L10n.t("interval")) {
-                Picker("Dakika", selection: $interval) {
-                    Text("3 dakika").tag(3)
-                    Text("4 dakika").tag(4)
-                    Text("5 dakika (önerilen)").tag(5)
+                Picker("Saniye", selection: $interval) {
+                    Text("10 sn").tag(10)
+                    Text("20 sn").tag(20)
+                    Text("30 sn").tag(30)
+                    Text("1 dk").tag(60)
+                    Text("3 dk").tag(180)
+                    Text("5 dk").tag(300)
                 }
-                .pickerStyle(.segmented)
                 .onChange(of: interval) { newValue in
-                    AppPrefs.shared.intervalMinutes = newValue
+                    AppPrefs.shared.intervalSeconds = newValue
                 }
-                Text("Bu aralık yalnızca uygulama ön plandayken uygulanır. Arka planda / kilitliyken iOS yalnızca belirgin (≈500 m) yer değişikliklerinde uyandırır — Apple'ın izin verdiği tek arka plan mekanizması budur.")
+                Text("Bu aralık yalnızca uygulama ön plandayken uygulanır (Android ile aynı seçenekler). Arka planda / kilitliyken iOS yalnızca belirgin (≈500 m) yer değişikliklerinde uyandırır.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
@@ -115,6 +117,24 @@ struct SettingsView: View {
                             statusIsError = true
                         }
                         self.folderSummary = FolderBackup.folderSummary()
+                    }
+                }
+                .disabled(!FolderBackup.hasFolder())
+                Button("Yedekten geri yükle…") {
+                    let candidates = FolderBackup.scanRestoreCandidates()
+                    if candidates.isEmpty {
+                        backupMessage = "Klasörde gün dosyası yok"
+                        statusIsError = true
+                    } else {
+                        let conflicts = candidates.filter(\.hasLocalTrack)
+                        if conflicts.isEmpty {
+                            finishImport(candidates.map(\.incoming))
+                            backupMessage = "\(candidates.count) gün geri yüklendi"
+                            statusIsError = false
+                        } else {
+                            pendingCandidates = candidates
+                            showConflictConfirm = true
+                        }
                     }
                 }
                 .disabled(!FolderBackup.hasFolder())

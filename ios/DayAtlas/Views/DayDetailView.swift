@@ -8,17 +8,22 @@ struct DayDetailView: View {
     @State private var noteDraft = ""
     @State private var editingDwell: DwellStops.Stop?
     @State private var showDwellStops = AppPrefs.shared.showDwellStops
+    @State private var showJumps = false
+    @State private var jumpPendingDelete: JumpFilter.Jump?
 
     private var dwells: [DwellStops.Stop] {
         showDwellStops ? DwellStops.find(points: record.points) : []
     }
+    private var jumps: [JumpFilter.Jump] { JumpFilter.findJumps(record.points) }
 
     var body: some View {
         VStack(spacing: 0) {
             RouteMapView(
                 points: record.points,
                 dwellStops: dwells,
+                jumps: jumps,
                 onDwellTap: { editingDwell = $0 },
+                onJumpTap: { jumpPendingDelete = $0 },
             )
             .frame(maxHeight: .infinity)
             VStack(alignment: .leading, spacing: 8) {
@@ -41,6 +46,10 @@ struct DayDetailView: View {
                     Text("\(L10n.t("dwell_stops")): \(dwells.count)")
                         .font(.caption)
                         .foregroundColor(.secondary)
+                }
+                if !jumps.isEmpty {
+                    Button("GPS atlamaları (\(jumps.count))") { showJumps = true }
+                        .font(.caption)
                 }
             }
             .padding()
@@ -88,6 +97,22 @@ struct DayDetailView: View {
             DwellStopEditor(dateIso: dateIso, stop: stop) {
                 reload()
             }
+        }
+        .sheet(isPresented: $showJumps) {
+            JumpCleanupView(dateIso: dateIso) { reload() }
+        }
+        .alert("Atlama noktasını sil?", isPresented: Binding(
+            get: { jumpPendingDelete != nil },
+            set: { if !$0 { jumpPendingDelete = nil } },
+        )) {
+            Button("Sil", role: .destructive) {
+                if let jump = jumpPendingDelete {
+                    _ = DayStore.shared.removePointAt(dateIso: dateIso, index: jump.index)
+                    jumpPendingDelete = nil
+                    reload()
+                }
+            }
+            Button(L10n.t("cancel"), role: .cancel) { jumpPendingDelete = nil }
         }
         .onAppear { reload() }
     }

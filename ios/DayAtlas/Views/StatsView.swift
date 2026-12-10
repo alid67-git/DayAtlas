@@ -1,13 +1,14 @@
 import SwiftUI
 
 enum StatsRange: String, CaseIterable, Identifiable {
-    case today, week, month, all
+    case today, week, month30, thisMonth, all
     var id: String { rawValue }
     var title: String {
         switch self {
         case .today: return "Bugün"
         case .week: return "7 gün"
-        case .month: return "30 gün"
+        case .month30: return "30 gün"
+        case .thisMonth: return "Bu ay"
         case .all: return "Tümü"
         }
     }
@@ -20,14 +21,19 @@ struct StatsView: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
-                Picker("Aralık", selection: $range) {
-                    ForEach(StatsRange.allCases) { r in
-                        Text(r.title).tag(r)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(StatsRange.allCases) { r in
+                            Button(r.title) {
+                                range = r
+                                reload()
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(range == r ? Color(red: 0.12, green: 0.44, blue: 0.36) : .secondary)
+                        }
                     }
+                    .padding(.horizontal)
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .onChange(of: range) { _ in reload() }
 
                 let summary = summarize(days)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
@@ -82,9 +88,12 @@ struct StatsView: View {
         case .week:
             let start = today.shifting(days: -6).iso
             days = all.filter { $0.date >= start }
-        case .month:
+        case .month30:
             let start = today.shifting(days: -29).iso
             days = all.filter { $0.date >= start }
+        case .thisMonth:
+            let prefix = String(format: "%04d-%02d", today.year, today.month)
+            days = all.filter { $0.date.hasPrefix(prefix) }
         case .all:
             days = all
         }

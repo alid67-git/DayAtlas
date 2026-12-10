@@ -1,12 +1,18 @@
 import MapKit
 import SwiftUI
 
-/// MapKit host showing gap-aware polylines, start/end, and optional dwell stops.
+/// MapKit host: healed polylines, start/end, dwells, jump markers.
 struct RouteMapView: UIViewRepresentable {
     let points: [TrackPoint]
     var dwellStops: [DwellStops.Stop] = []
+    var jumps: [JumpFilter.Jump] = []
     var followsUser: Bool = false
     var onDwellTap: ((DwellStops.Stop) -> Void)?
+    var onJumpTap: ((JumpFilter.Jump) -> Void)?
+
+    private var displayPoints: [TrackPoint] {
+        TrackHeal.withoutReconnectTeleports(points)
+    }
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView(frame: .zero)
@@ -14,33 +20,33 @@ struct RouteMapView: UIViewRepresentable {
         map.isRotateEnabled = false
         map.showsCompass = false
         map.showsUserLocation = followsUser
-        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.mapTapped(_:)))
-        tap.delegate = context.coordinator
-        map.addGestureRecognizer(tap)
         return map
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
         context.coordinator.onDwellTap = onDwellTap
+        context.coordinator.onJumpTap = onJumpTap
         context.coordinator.dwellStops = dwellStops
+        context.coordinator.jumps = jumps
         map.showsUserLocation = followsUser
         map.removeOverlays(map.overlays)
         map.removeAnnotations(map.annotations.filter { !($0 is MKUserLocation) })
 
-        let segments = RouteGaps.segments(points)
+        let drawn = displayPoints
+        let segments = RouteGaps.segments(drawn)
         for segment in segments where segment.count >= 2 {
             let coords = segment.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
             let polyline = MKPolyline(coordinates: coords, count: coords.count)
             map.addOverlay(polyline)
         }
 
-        if let first = points.first {
+        if let first = drawn.first {
             let start = MKPointAnnotation()
             start.coordinate = CLLocationCoordinate2D(latitude: first.lat, longitude: first.lon)
             start.title = "Başlangıç"
             map.addAnnotation(start)
         }
-        if let last = points.last, points.count > 1 {
+        if let last = drawn.last, drawn.count > 1 {
             let end = MKPointAnnotation()
             end.coordinate = CLLocationCoordinate2D(latitude: last.lat, longitude: last.lon)
             end.title = "Son"
@@ -48,12 +54,14 @@ struct RouteMapView: UIViewRepresentable {
         }
 
         for stop in dwellStops {
-            let ann = DwellAnnotation(stop: stop)
-            map.addAnnotation(ann)
+            map.addAnnotation(DwellAnnotation(stop: stop))
+        }
+        for jump in jumps {
+            map.addAnnotation(JumpAnnotation(jump: jump))
         }
 
-        if !points.isEmpty {
-            let coords = points.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+        if !drawn.isEmpty {
+            let coords = drawn.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
             var region = regionThatFits(coords)
             region.span.latitudeDelta = max(region.span.latitudeDelta, 0.004)
             region.span.longitudeDelta = max(region.span.longitudeDelta, 0.004)
@@ -63,9 +71,11 @@ struct RouteMapView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
+    final class Coordinator: NSObject, MKMapViewDelegate {
         var onDwellTap: ((DwellStops.Stop) -> Void)?
+        var onJumpTap: ((JumpFilter.Jump) -> Void)?
         var dwellStops: [DwellStops.Stop] = []
+        var jumps: [JumpFilter.Jump] = []
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? MKPolyline {
@@ -91,6 +101,16 @@ struct RouteMapView: UIViewRepresentable {
                 view.canShowCallout = true
                 return view
             }
+            if annotation is JumpAnnotation {
+                let id = "jump"
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView
+                    ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: id)
+                view.annotation = annotation
+                view.markerTintColor = UIColor.systemRed
+                view.glyphImage = UIImage(systemName: "exclamationmark.triangle.fill")
+                view.canShowCallout = true
+                return view
+            }
             let id = "pin"
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView
                 ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: id)
@@ -106,18 +126,10 @@ struct RouteMapView: UIViewRepresentable {
             if let dwell = view.annotation as? DwellAnnotation {
                 onDwellTap?(dwell.stop)
                 mapView.deselectAnnotation(view.annotation, animated: false)
+            } else if let jump = view.annotation as? JumpAnnotation {
+                onJumpTap?(jump.jump)
+                mapView.deselectAnnotation(view.annotation, animated: false)
             }
-        }
-
-        @objc func mapTapped(_ gesture: UITapGestureRecognizer) {
-            // Selection handled via didSelect; keep recognizer for future hit-testing.
-        }
-
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer,
-        ) -> Bool {
-            true
         }
     }
 
@@ -154,6 +166,19 @@ final class DwellAnnotation: NSObject, MKAnnotation {
         self.coordinate = CLLocationCoordinate2D(latitude: stop.lat, longitude: stop.lon)
         let mins = max(1, stop.durationMillis / 60_000)
         self.title = "\(mins) dk"
+        super.init()
+    }
+}
+
+final class JumpAnnotation: NSObject, MKAnnotation {
+    let jump: JumpFilter.Jump
+    var coordinate: CLLocationCoordinate2D
+    var title: String?
+
+    init(jump: JumpFilter.Jump) {
+        self.jump = jump
+        self.coordinate = CLLocationCoordinate2D(latitude: jump.point.lat, longitude: jump.point.lon)
+        self.title = "Atlama"
         super.init()
     }
 }

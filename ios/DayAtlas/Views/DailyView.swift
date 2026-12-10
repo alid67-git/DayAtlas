@@ -12,14 +12,18 @@ struct DailyView: View {
     @State private var mapFullscreen = false
     @State private var editingDwell: DwellStops.Stop?
     @State private var showDwellStops = AppPrefs.shared.showDwellStops
+    @State private var showJumps = false
+    @State private var jumpPendingDelete: JumpFilter.Jump?
 
     private var today: LocalDay { LocalDay.today() }
     private var isToday: Bool { selectedDay == today }
     private var recording: Bool { dailyMode || trackingEnabled }
-    private var speed: SpeedStats.Stats { SpeedStats.compute(record.points) }
+    private var displayPoints: [TrackPoint] { TrackHeal.withoutReconnectTeleports(record.points) }
+    private var speed: SpeedStats.Stats { SpeedStats.compute(displayPoints) }
     private var dwells: [DwellStops.Stop] {
         showDwellStops ? DwellStops.find(points: record.points) : []
     }
+    private var jumps: [JumpFilter.Jump] { JumpFilter.findJumps(record.points) }
 
     var body: some View {
         NavigationStack {
@@ -48,6 +52,22 @@ struct DailyView: View {
                 DwellStopEditor(dateIso: record.date, stop: stop) {
                     refresh()
                 }
+            }
+            .sheet(isPresented: $showJumps) {
+                JumpCleanupView(dateIso: record.date) { refresh() }
+            }
+            .alert("Atlama noktasını sil?", isPresented: Binding(
+                get: { jumpPendingDelete != nil },
+                set: { if !$0 { jumpPendingDelete = nil } },
+            )) {
+                Button("Sil", role: .destructive) {
+                    if let jump = jumpPendingDelete {
+                        _ = DayStore.shared.removePointAt(dateIso: record.date, index: jump.index)
+                        jumpPendingDelete = nil
+                        refresh()
+                    }
+                }
+                Button(L10n.t("cancel"), role: .cancel) { jumpPendingDelete = nil }
             }
             .fullScreenCover(isPresented: $mapFullscreen) {
                 fullscreenMap
@@ -94,13 +114,21 @@ struct DailyView: View {
     private var statsStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
-                statCard(L10n.t("distance"), record.points.isEmpty ? "—" : DayTitle.formatDistance(record.distanceMeters))
+                statCard(L10n.t("distance"), displayPoints.isEmpty ? "—" : DayTitle.formatDistance(Geo.pathLengthMeters(displayPoints)))
                 statCard(L10n.t("last_point"), lastPointText)
                 statCard(L10n.t("points"), "\(record.points.count)")
                 statCard(L10n.t("gps"), "\(record.checkCount)")
                 statCard(L10n.t("max_speed"), SpeedStats.formatSpeed(speed.maxSpeedKmh))
                 statCard(L10n.t("avg_speed"), SpeedStats.formatSpeed(speed.avgSpeedKmh))
                 statCard(L10n.t("active"), SpeedStats.formatActive(speed.activeMillis))
+                if !jumps.isEmpty {
+                    Button {
+                        showJumps = true
+                    } label: {
+                        statCard("Atlama", "\(jumps.count)")
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
@@ -133,8 +161,10 @@ struct DailyView: View {
                 RouteMapView(
                     points: record.points,
                     dwellStops: dwells,
+                    jumps: jumps,
                     followsUser: isToday && recording,
                     onDwellTap: { editingDwell = $0 },
+                    onJumpTap: { jumpPendingDelete = $0 },
                 )
             }
             Button {
@@ -211,7 +241,9 @@ struct DailyView: View {
             RouteMapView(
                 points: record.points,
                 dwellStops: dwells,
+                jumps: jumps,
                 onDwellTap: { editingDwell = $0 },
+                onJumpTap: { jumpPendingDelete = $0 },
             )
             .ignoresSafeArea()
             .toolbar {

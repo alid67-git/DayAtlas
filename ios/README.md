@@ -12,7 +12,9 @@ bir mekanizmayla çalışır, çünkü Apple ikisine de izin vermiyor.
 - **Rotalar:** gün listesi, GPX paylaş (tek gün / aralık)
 - **Diğer:** Ayarlar (dil, dwell, klasör yedek, paywall), Yardım, sürüm
 
-0.4.0 ile tamamlananlar: PhotoStore UI, dwell tespit/düzenleme, 8 dil (`tr` gömülü + `en/de/zh/hi/es/fr/ar` `.lproj`), StoreKit paywall kabuğu (`dayatlas_pro_monthly` + promo), Files/iCloud klasör otomatik yedek. Veri şeması Android JSON ile uyumlu.
+0.4.x ile tamamlananlar: PhotoStore UI, dwell tespit/düzenleme, 8 dil, StoreKit paywall kabuğu, Files/iCloud klasör yedek/geri yükleme, SpikeConfirm + TrackHeal + GPS atlama temizleme UI, örnekleme aralığı Android ile aynı saniye seçenekleri (10–300 sn), istatistikte “Bu ay”. Veri şeması Android JSON ile uyumlu.
+
+**Bilinçli platform farkları (taşınmaz):** Android batarya muafiyeti / OEM autostart / exact alarm; APK otomatik güncelleme; arka planda sabit aralıklı AlarmManager (iOS significant-location ~500 m); istatistik kartı sürükle-sırala (kozmetik); Usage/OwnerStats.
 
 
 | | Android | iOS |

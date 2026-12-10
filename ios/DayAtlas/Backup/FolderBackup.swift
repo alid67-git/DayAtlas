@@ -63,6 +63,22 @@ enum FolderBackup {
         }
     }
 
+    /// Restore day GPX/JSON files that exist in the backup folder but not locally
+    /// (or overwrite when the caller passes through DayRestore conflict UI).
+    static func scanRestoreCandidates(prefs: AppPrefs = .shared) -> [DayRestore.Candidate] {
+        guard let folder = resolveFolderURL(prefs) else { return [] }
+        defer { folder.stopAccessingSecurityScopedResource() }
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: folder,
+            includingPropertiesForKeys: nil,
+        )) ?? []
+        let dayFiles = urls.filter {
+            let name = $0.lastPathComponent
+            return name.hasSuffix(".gpx") || name.hasSuffix(".json")
+        }
+        return DayRestore.candidates(fromFileURLs: dayFiles)
+    }
+
     @discardableResult
     private static func run(fullScan: Bool, prefs: AppPrefs) -> Result {
         guard let folder = resolveFolderURL(prefs) else {

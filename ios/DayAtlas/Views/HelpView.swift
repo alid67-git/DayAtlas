@@ -22,13 +22,16 @@ struct HelpView: View {
         Açıkken kayıt otomatik devam eder. iPhone’da arka planda Apple yalnızca belirgin yer değişikliklerinde (~500 m) uyandırır; sabit aralıklı Android AlarmManager birebir kopyalanamaz.
 
         Harita
-        Rota, GPS boşluklarında (uçak modu / uzun kesinti) kırılır — sahte koridor çizilmez. Başlangıç ve bitiş işaretleri gösterilir.
+        Rota, GPS boşluklarında (uçak / uzun kesinti) kırılır. Spike/teleport noktaları haritada düzeltilerek çizilir; kırmızı atlama pinlerine dokunarak silebilirsiniz. Turuncu pinler ≥15 dk duraklardır.
+
+        Fotoğraf / not
+        Güne en fazla 3 fotoğraf; duraklara not ve fotoğraf eklenebilir.
 
         Rotalar / İstatistik
-        Geçmiş günlere göz atın, GPX paylaşın, mesafe ve hız özetlerini görün.
+        Geçmiş günler, GPX paylaşım (tek gün / aralık), bugün / 7 / 30 / bu ay / tümü özetleri.
 
         Yedek
-        Dosyalar uygulamasında DayAtlas → days klasöründeki JSON/GPX dosyaları Android ile aynı formattadır. Ayarlar’dan Android yedeği içe aktarabilirsiniz.
+        Ayarlar’dan Files/iCloud klasörü seçip otomatik yedek veya geri yükleme yapın. JSON/GPX Android ile aynı formattadır.
 
         İzinler
         Günlük mod için “Her Zaman” konum izni önerilir. Reboot sonrası: kilidi bir kez açın; uygulamayı görev listesinden zorla kapatmayın.

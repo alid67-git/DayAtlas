@@ -168,6 +168,53 @@ final class DwellStopsTests: XCTestCase {
     }
 }
 
+final class JumpFilterFindTests: XCTestCase {
+    func testFindJumpsFlagsTeleport() {
+        let a = TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)
+        let b = TrackPoint(timeMillis: 1_000, lat: 42.0, lon: 30.0, acc: nil)
+        let jumps = JumpFilter.findJumps([a, b])
+        XCTAssertEqual(1, jumps.count)
+        XCTAssertEqual(1, jumps[0].index)
+    }
+}
+
+final class TrackHealTests: XCTestCase {
+    func testDropsClassicSpike() {
+        let a = TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)
+        let spike = TrackPoint(timeMillis: 60_000, lat: 41.05, lon: 29.0, acc: nil)
+        let c = TrackPoint(timeMillis: 120_000, lat: 41.001, lon: 29.001, acc: nil)
+        let healed = TrackHeal.withoutReconnectTeleports([a, spike, c])
+        XCTAssertEqual(2, healed.count)
+        XCTAssertEqual(a.lat, healed[0].lat, accuracy: 1e-6)
+        XCTAssertEqual(c.lat, healed[1].lat, accuracy: 1e-6)
+    }
+}
+
+final class SpikeConfirmTests: XCTestCase {
+    func testSoftDepartureHolds() {
+        let a = TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)
+        let b = TrackPoint(timeMillis: 60_000, lat: 41.002, lon: 29.0, acc: nil)
+        let outcome = SpikeConfirm.decide(lastCommitted: a, pending: nil, candidate: b)
+        if case .hold = outcome {
+            // ok
+        } else {
+            XCTFail("expected hold, got \(outcome)")
+        }
+    }
+
+    func testReboundDropsPending() {
+        let a = TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)
+        let pending = TrackPoint(timeMillis: 60_000, lat: 41.002, lon: 29.0, acc: nil)
+        let back = TrackPoint(timeMillis: 120_000, lat: 41.0001, lon: 29.0001, acc: nil)
+        let outcome = SpikeConfirm.decide(lastCommitted: a, pending: pending, candidate: back)
+        if case .dropPending = outcome {
+            // ok
+        } else {
+            XCTFail("expected dropPending, got \(outcome)")
+        }
+    }
+}
+
 final class PromoCodeTests: XCTestCase {
     func testRedeemAcceptsKnownCode() {
         let prefs = AppPrefs.shared
