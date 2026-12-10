@@ -43,10 +43,13 @@ jobs:
           set -euo pipefail
           NAME=$(xcrun simctl list devices available --json \
             | python3 -c "
-          import json, sys
+          import json, re, sys
           data = json.load(sys.stdin)
           names = [d['name'] for runtime in data['devices'].values() for d in runtime if d['name'].startswith('iPhone')]
-          names.sort(key=lambda n: [int(x) if x.isdigit() else x for x in n.split()], reverse=True)
+          def sort_key(n):
+              m = re.search(r'\d+', n)
+              return (int(m.group()) if m else 0, n)
+          names.sort(key=sort_key, reverse=True)
           print(names[0])
           ")
           echo "Using simulator: $NAME"
