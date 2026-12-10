@@ -13,6 +13,7 @@ workflows:
         - code-signing
       vars:
         BUNDLE_ID: com.dayatlas.app
+        WIDGET_BUNDLE_ID: com.dayatlas.app.RecordingWidget
         XCODE_PROJECT: DayAtlas.xcodeproj
         XCODE_SCHEME: DayAtlas
       xcode: latest
@@ -40,6 +41,9 @@ workflows:
       - name: Fetch signing files from Apple
         script: |
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+          app-store-connect fetch-signing-files "$WIDGET_BUNDLE_ID" \
             --type IOS_APP_STORE \
             --create
 
@@ -81,6 +85,7 @@ workflows:
         - code-signing
       vars:
         BUNDLE_ID: com.dayatlas.app
+        WIDGET_BUNDLE_ID: com.dayatlas.app.RecordingWidget
         XCODE_PROJECT: DayAtlas.xcodeproj
         XCODE_SCHEME: DayAtlas
         # Codemagic UI → Environment variables: REGISTER_DEVICE_UDID + REGISTER_DEVICE_NAME
@@ -140,7 +145,7 @@ workflows:
             attrs = item.get("attributes") or item
             name = (attrs.get("name") or "").lower()
             # Do not touch other apps Ad Hoc profiles (e.g. MedyaAtlas).
-            if pid and ("dayatlas" in name or "com.dayatlas.app" in name):
+            if pid and ("dayatlas" in name or "com.dayatlas.app" in name or "recordingwidget" in name):
               name_display = attrs.get("name")
               print(f"Deleting profile {pid} ({name_display})")
               subprocess.check_call(["app-store-connect", "profiles", "delete", pid])
@@ -160,6 +165,9 @@ workflows:
         script: |
           set -euo pipefail
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_ADHOC \
+            --create
+          app-store-connect fetch-signing-files "$WIDGET_BUNDLE_ID" \
             --type IOS_APP_ADHOC \
             --create
 

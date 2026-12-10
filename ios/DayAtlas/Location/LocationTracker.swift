@@ -6,39 +6,32 @@ extension Notification.Name {
     static let dayAtlasPointSaved = Notification.Name("com.dayatlas.app.POINT_SAVED")
 }
 
-/// iOS analog of SampleScheduler + SampleService, via significant-location-change.
+/// myTracks-style background recording: continuous GPS while tracking is on,
+/// plus significant-location-change as a wake backup if iOS suspends the process.
 ///
-/// What works:
-/// - App backgrounded (Home / switcher card still visible): SLC continues with
-///   "Always" permission (~500 m movement).
-/// - After reboot: iOS may relaunch us for SLC if Always was granted and the
-///   user unlocks once — see `TrackingController.onAppLaunch`.
-///
-/// What Apple does not allow (cannot be coded around):
-/// - Force-quit (swipe up in app switcher): iOS will not relaunch for location
-///   until the user opens DayAtlas again by hand.
-/// - Hiding from the app switcher: no public API (Android RecentsHider has no
-///   iOS equivalent). Finishing the UI on suspend would look like a crash and
-///   can interfere with background delivery.
+/// - Home / lock / other apps: `startUpdatingLocation` keeps the process warm
+///   (blue indicator). Points are still throttled to `intervalSeconds` / ~80 m.
+/// - Force-quit (swipe up): Apple still will not relaunch — same as myTracks docs.
 final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = LocationTracker()
 
     @Published private(set) var authorizationStatus: CLAuthorizationStatus
+    @Published private(set) var isRecording = false
 
     private let manager = CLLocationManager()
     private var foregroundTimer: Timer?
+    private var lastAcceptedAt: Date?
+    private var lastAcceptedCoord: CLLocationCoordinate2D?
 
     override init() {
         authorizationStatus = manager.authorizationStatus
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
-        manager.distanceFilter = kCLDistanceFilterNone
+        manager.distanceFilter = 40
         manager.pausesLocationUpdatesAutomatically = false
-        manager.activityType = .other
-        // Required for background delivery with UIBackgroundModes=location.
+        manager.activityType = .otherNavigation
         manager.allowsBackgroundLocationUpdates = true
-        // Blue status-bar pill while Always + monitoring (App Store expectation).
         manager.showsBackgroundLocationIndicator = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(appDidBecomeActive),
@@ -54,8 +47,6 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         manager.requestWhenInUseAuthorization()
     }
 
-    /// Call only after when-in-use is already granted; Apple requires the
-    /// two-step flow and silently ignores an early "Always" request.
     func requestAlwaysAuthorizationIfNeeded() {
         if manager.authorizationStatus == .authorizedWhenInUse {
             manager.requestAlwaysAuthorization()
@@ -73,25 +64,35 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         manager.authorizationStatus == .authorizedAlways
     }
 
-    /// Re-arms significant-location-change monitoring. Must be called again
-    /// on every fresh process launch (including a location-triggered
-    /// relaunch after reboot) — monitoring state does not survive process exit.
     func resume() {
-        guard AppPrefs.shared.trackingEnabled, hasAnyLocationPermission else { return }
+        guard AppPrefs.shared.trackingEnabled, hasAnyLocationPermission else {
+            isRecording = false
+            return
+        }
         manager.allowsBackgroundLocationUpdates = true
-        manager.showsBackgroundLocationIndicator = hasAlwaysPermission
-        manager.startMonitoringSignificantLocationChanges()
+        manager.showsBackgroundLocationIndicator = true
+        // Continuous GPS — myTracks “regular recording” path (works while
+        // backgrounded; stops on force-quit).
+        manager.startUpdatingLocation()
+        // SLC wake backup if the OS later terminates us (not user force-quit).
+        if hasAlwaysPermission {
+            manager.startMonitoringSignificantLocationChanges()
+        }
+        isRecording = true
+        RecordingLiveActivity.startOrUpdate()
         if UIApplication.shared.applicationState == .active {
             startForegroundTimer()
         }
     }
 
     func pause() {
+        manager.stopUpdatingLocation()
         manager.stopMonitoringSignificantLocationChanges()
         stopForegroundTimer()
+        isRecording = false
+        RecordingLiveActivity.end()
     }
 
-    /// One-shot sample; meaningful in foreground (and during short BG tasks).
     func sampleNow() {
         guard hasAnyLocationPermission else { return }
         manager.requestLocation()
@@ -105,7 +106,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     @objc private func appWillResignActive() {
         stopForegroundTimer()
-        // Keep SLC armed; do not call pause() here.
+        // Keep continuous GPS + SLC armed in background.
     }
 
     private func startForegroundTimer() {
@@ -121,6 +122,22 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         foregroundTimer = nil
     }
 
+    private func shouldAccept(_ location: CLLocation) -> Bool {
+        let minInterval = TimeInterval(AppPrefs.shared.intervalSeconds)
+        if let last = lastAcceptedAt, location.timestamp.timeIntervalSince(last) < minInterval {
+            // Allow same-place refresh only after half interval if we moved.
+            if let prev = lastAcceptedCoord {
+                let moved = CLLocation(latitude: prev.latitude, longitude: prev.longitude)
+                    .distance(from: location)
+                if moved < Geo.samePlaceRadiusM { return false }
+            } else {
+                return false
+            }
+            if location.timestamp.timeIntervalSince(last) < minInterval / 2 { return false }
+        }
+        return true
+    }
+
     // MARK: - CLLocationManagerDelegate
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -134,16 +151,22 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard AppPrefs.shared.trackingEnabled else { return }
         guard let location = locations.last else { return }
+        guard shouldAccept(location) else {
+            RecordingLiveActivity.startOrUpdate()
+            return
+        }
+        lastAcceptedAt = location.timestamp
+        lastAcceptedCoord = location.coordinate
         let taskId = UIApplication.shared.beginBackgroundTask(withName: "DayAtlas.save")
         DayStore.shared.append(location: location)
         NotificationCenter.default.post(name: .dayAtlasPointSaved, object: nil)
+        RecordingLiveActivity.startOrUpdate()
         if taskId != .invalid {
             UIApplication.shared.endBackgroundTask(taskId)
         }
     }
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // Best-effort, silent — matches LocationSampler.kt timeout-to-nil.
-    }
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 }

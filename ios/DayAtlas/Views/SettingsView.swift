@@ -198,11 +198,12 @@ struct SettingsView: View {
 
             Section("Arka plan / yeniden başlatma") {
                 Text("""
-                Çalışır (Günlük mod + “Her Zaman” konum):
-                • Ana ekrana dönünce kayıt arka planda devam eder (~500 m hareketle yeni nokta).
+                Çalışır (Günlük mod + “Her Zaman” konum — myTracks tarzı):
+                • Ana ekrana dönünce sürekli GPS devam eder (mavi durum çubuğu + Dynamic Island).
+                • Noktalar Ayarlar aralığında dosyaya yazılır; significant-location yalnızca uyanma yedeğidir.
                 • Telefonu yeniden başlatıp kilidi bir kez açınca iOS DayAtlas’ı sessizce uyandırabilir.
 
-                Çalışmaz (Apple kuralı — kodla aşılamaz):
+                Çalışmaz (Apple kuralı — kodla aşılamaz, myTracks da aynı):
                 • Uygulama değiştiricide yukarı kaydırıp kapatmak (force-quit): iOS konum için bir daha başlatmaz; uygulamayı elle bir kez açın.
                 • Android’deki gibi “son kullanılanlarda gizle”: iOS üçüncü parti uygulamalara bunu vermez. Gizlemeye çalışmak uygulamayı öldürmek olur ve arka plan kaydı bozulur.
 
