@@ -101,7 +101,7 @@ jobs:
         working-directory: ios
         run: |
           set -euo pipefail
-          VERSION=$(grep -oP '(?<=MARKETING_VERSION: ")[^"]+' project.yml)
+          VERSION=$(sed -nE 's/.*MARKETING_VERSION: "([^"]+)".*/\1/p' project.yml | head -1)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           APP_PATH="build/Build/Products/Release-iphoneos/DayAtlas.app"
           test -d "$APP_PATH"
