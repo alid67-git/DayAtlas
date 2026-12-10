@@ -6,23 +6,41 @@ struct DayDetailView: View {
     @State private var showShare = false
     @State private var showNote = false
     @State private var noteDraft = ""
+    @State private var editingDwell: DwellStops.Stop?
+    @State private var showDwellStops = AppPrefs.shared.showDwellStops
+
+    private var dwells: [DwellStops.Stop] {
+        showDwellStops ? DwellStops.find(points: record.points) : []
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            RouteMapView(points: record.points)
-                .frame(maxHeight: .infinity)
+            RouteMapView(
+                points: record.points,
+                dwellStops: dwells,
+                onDwellTap: { editingDwell = $0 },
+            )
+            .frame(maxHeight: .infinity)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(DayTitle.formatDistance(record.distanceMeters)).bold()
                     Spacer()
-                    Text("\(record.points.count) nokta").foregroundColor(.secondary)
+                    Text("\(record.points.count) \(L10n.t("points").lowercased())").foregroundColor(.secondary)
                 }
                 let speed = SpeedStats.compute(record.points)
-                Text("Max \(SpeedStats.formatSpeed(speed.maxSpeedKmh)) · Ort \(SpeedStats.formatSpeed(speed.avgSpeedKmh)) · \(SpeedStats.formatActive(speed.activeMillis))")
+                Text("\(L10n.t("max_speed")) \(SpeedStats.formatSpeed(speed.maxSpeedKmh)) · \(L10n.t("avg_speed")) \(SpeedStats.formatSpeed(speed.avgSpeedKmh)) · \(SpeedStats.formatActive(speed.activeMillis))")
                     .font(.caption)
                     .foregroundColor(.secondary)
                 if let note = record.note, !note.isEmpty {
                     Text(note).font(.footnote)
+                }
+                PhotoStripView(dateIso: dateIso, photos: record.photos) {
+                    reload()
+                }
+                if !dwells.isEmpty {
+                    Text("\(L10n.t("dwell_stops")): \(dwells.count)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
             }
             .padding()
@@ -51,13 +69,13 @@ struct DayDetailView: View {
             NavigationStack {
                 TextEditor(text: $noteDraft)
                     .padding()
-                    .navigationTitle("Gün notu")
+                    .navigationTitle(L10n.t("day_note"))
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Vazgeç") { showNote = false }
+                            Button(L10n.t("cancel")) { showNote = false }
                         }
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Kaydet") {
+                            Button(L10n.t("save")) {
                                 DayStore.shared.updateNote(dateIso: dateIso, note: noteDraft)
                                 showNote = false
                                 reload()
@@ -66,11 +84,17 @@ struct DayDetailView: View {
                     }
             }
         }
+        .sheet(item: $editingDwell) { stop in
+            DwellStopEditor(dateIso: dateIso, stop: stop) {
+                reload()
+            }
+        }
         .onAppear { reload() }
     }
 
     private func reload() {
         record = DayStore.shared.loadOrEmpty(dateIso)
+        showDwellStops = AppPrefs.shared.showDwellStops
         if !FileManager.default.fileExists(atPath: DayStore.shared.gpxURL(for: dateIso).path) {
             DayJson.writeAtomic(DayJson.toGpx(record), to: DayStore.shared.gpxURL(for: dateIso))
         }

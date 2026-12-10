@@ -7,12 +7,12 @@ bir mekanizmayla çalışır, çünkü Apple ikisine de izin vermiyor.
 
 ## Ekranlar (Android parity)
 
-- **Günlük:** MapKit rota haritası (gap-aware polyline), gün ileri/geri, istatistik şeridi, gün notu, başlat/durdur / günlük mod
+- **Günlük:** MapKit rota haritası (gap-aware polyline + dwell pinleri), gün ileri/geri, istatistik şeridi, gün notu, fotoğraf şeridi (max 3), başlat/durdur / günlük mod
 - **İstatistik:** bugün / 7 / 30 / tümü özet + güne detay
 - **Rotalar:** gün listesi, GPX paylaş (tek gün / aralık)
-- **Diğer:** Ayarlar, Yardım, sürüm
+- **Diğer:** Ayarlar (dil, dwell, klasör yedek, paywall), Yardım, sürüm
 
-Henüz taşınmayan / kısmi: fotoğraf galerisi UI, dwell pin düzenleme UI, çok dilli arayüz (TR metin), StoreKit paywall, klasör otomatik yedek. Veri şeması (`note`, `photos`, `dwellNotes`, …) Android JSON ile uyumlu okur/yazar.
+0.4.0 ile tamamlananlar: PhotoStore UI, dwell tespit/düzenleme, 8 dil (`tr` gömülü + `en/de/zh/hi/es/fr/ar` `.lproj`), StoreKit paywall kabuğu (`dayatlas_pro_monthly` + promo), Files/iCloud klasör otomatik yedek. Veri şeması Android JSON ile uyumlu.
 
 
 | | Android | iOS |

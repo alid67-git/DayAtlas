@@ -1,10 +1,12 @@
 import MapKit
 import SwiftUI
 
-/// MapKit host showing gap-aware polylines + start/end annotations.
+/// MapKit host showing gap-aware polylines, start/end, and optional dwell stops.
 struct RouteMapView: UIViewRepresentable {
     let points: [TrackPoint]
+    var dwellStops: [DwellStops.Stop] = []
     var followsUser: Bool = false
+    var onDwellTap: ((DwellStops.Stop) -> Void)?
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView(frame: .zero)
@@ -12,10 +14,15 @@ struct RouteMapView: UIViewRepresentable {
         map.isRotateEnabled = false
         map.showsCompass = false
         map.showsUserLocation = followsUser
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.mapTapped(_:)))
+        tap.delegate = context.coordinator
+        map.addGestureRecognizer(tap)
         return map
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
+        context.coordinator.onDwellTap = onDwellTap
+        context.coordinator.dwellStops = dwellStops
         map.showsUserLocation = followsUser
         map.removeOverlays(map.overlays)
         map.removeAnnotations(map.annotations.filter { !($0 is MKUserLocation) })
@@ -40,6 +47,11 @@ struct RouteMapView: UIViewRepresentable {
             map.addAnnotation(end)
         }
 
+        for stop in dwellStops {
+            let ann = DwellAnnotation(stop: stop)
+            map.addAnnotation(ann)
+        }
+
         if !points.isEmpty {
             let coords = points.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
             var region = regionThatFits(coords)
@@ -51,7 +63,10 @@ struct RouteMapView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator: NSObject, MKMapViewDelegate {
+    final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
+        var onDwellTap: ((DwellStops.Stop) -> Void)?
+        var dwellStops: [DwellStops.Stop] = []
+
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? MKPolyline {
                 let renderer = MKPolylineRenderer(polyline: polyline)
@@ -66,6 +81,16 @@ struct RouteMapView: UIViewRepresentable {
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if annotation is MKUserLocation { return nil }
+            if let dwell = annotation as? DwellAnnotation {
+                let id = "dwell"
+                let view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView
+                    ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: id)
+                view.annotation = annotation
+                view.markerTintColor = UIColor.systemOrange
+                view.glyphImage = UIImage(systemName: "pause.circle.fill")
+                view.canShowCallout = true
+                return view
+            }
             let id = "pin"
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView
                 ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: id)
@@ -75,6 +100,24 @@ struct RouteMapView: UIViewRepresentable {
                 : UIColor(red: 0.12, green: 0.44, blue: 0.36, alpha: 1)
             view.glyphImage = UIImage(systemName: annotation.title == "Başlangıç" ? "flag.fill" : "mappin")
             return view
+        }
+
+        func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
+            if let dwell = view.annotation as? DwellAnnotation {
+                onDwellTap?(dwell.stop)
+                mapView.deselectAnnotation(view.annotation, animated: false)
+            }
+        }
+
+        @objc func mapTapped(_ gesture: UITapGestureRecognizer) {
+            // Selection handled via didSelect; keep recognizer for future hit-testing.
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer,
+        ) -> Bool {
+            true
         }
     }
 
@@ -98,5 +141,19 @@ struct RouteMapView: UIViewRepresentable {
             longitudeDelta: max((maxLon - minLon) * 1.4, 0.004),
         )
         return MKCoordinateRegion(center: center, span: span)
+    }
+}
+
+final class DwellAnnotation: NSObject, MKAnnotation {
+    let stop: DwellStops.Stop
+    var coordinate: CLLocationCoordinate2D
+    var title: String?
+
+    init(stop: DwellStops.Stop) {
+        self.stop = stop
+        self.coordinate = CLLocationCoordinate2D(latitude: stop.lat, longitude: stop.lon)
+        let mins = max(1, stop.durationMillis / 60_000)
+        self.title = "\(mins) dk"
+        super.init()
     }
 }

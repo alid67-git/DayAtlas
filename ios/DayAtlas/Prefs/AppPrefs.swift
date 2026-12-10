@@ -14,6 +14,15 @@ final class AppPrefs {
         static let tracking = "tracking_enabled"
         static let interval = "interval_minutes"
         static let lastSeenBuildNote = "last_seen_build_note_version"
+        static let showDwellStops = "show_dwell_stops"
+        static let appLanguage = "app_language"
+        static let subscriptionActive = "subscription_active"
+        static let paywallEnabled = "paywall_enabled"
+        static let backupBookmark = "backup_folder_bookmark"
+        static let backupEnabled = "drive_backup_enabled"
+        static let lastBackupDay = "last_drive_backup_day"
+        static let initialBackupDone = "drive_initial_backup_done"
+        static let promoExpires = "promo_unlock_expires_at_millis"
     }
 
     var dailyMode: Bool {
@@ -40,5 +49,61 @@ final class AppPrefs {
     var lastSeenBuildNoteVersion: String? {
         get { defaults.string(forKey: Keys.lastSeenBuildNote) }
         set { defaults.set(newValue, forKey: Keys.lastSeenBuildNote) }
+    }
+
+    var showDwellStops: Bool {
+        get {
+            if defaults.object(forKey: Keys.showDwellStops) == nil { return true }
+            return defaults.bool(forKey: Keys.showDwellStops)
+        }
+        set { defaults.set(newValue, forKey: Keys.showDwellStops) }
+    }
+
+    /// Empty string = system language.
+    var appLanguage: String {
+        get { defaults.string(forKey: Keys.appLanguage) ?? "" }
+        set { defaults.set(AppLocale.normalize(newValue), forKey: Keys.appLanguage) }
+    }
+
+    var subscriptionActive: Bool {
+        get { defaults.bool(forKey: Keys.subscriptionActive) }
+        set { defaults.set(newValue, forKey: Keys.subscriptionActive) }
+    }
+
+    var promoUnlockExpiresAtMillis: Int64 {
+        get { Int64(defaults.double(forKey: Keys.promoExpires)) }
+        set { defaults.set(Double(newValue), forKey: Keys.promoExpires) }
+    }
+
+    var promoUnlocked: Bool {
+        promoUnlockExpiresAtMillis > Int64(Date().timeIntervalSince1970 * 1000)
+    }
+
+    var isEntitled: Bool { subscriptionActive || promoUnlocked }
+
+    /// Sideload/TestFlight builds keep paywall off unless explicitly enabled.
+    var paywallEnabled: Bool {
+        get { defaults.bool(forKey: Keys.paywallEnabled) }
+        set { defaults.set(newValue, forKey: Keys.paywallEnabled) }
+    }
+
+    var backupFolderBookmark: Data? {
+        get { defaults.data(forKey: Keys.backupBookmark) }
+        set { defaults.set(newValue, forKey: Keys.backupBookmark) }
+    }
+
+    var backupEnabled: Bool {
+        get { defaults.bool(forKey: Keys.backupEnabled) }
+        set { defaults.set(newValue, forKey: Keys.backupEnabled) }
+    }
+
+    var lastBackupDay: String? {
+        get { defaults.string(forKey: Keys.lastBackupDay) }
+        set { defaults.set(newValue, forKey: Keys.lastBackupDay) }
+    }
+
+    var initialBackupDone: Bool {
+        get { defaults.bool(forKey: Keys.initialBackupDone) }
+        set { defaults.set(newValue, forKey: Keys.initialBackupDone) }
     }
 }

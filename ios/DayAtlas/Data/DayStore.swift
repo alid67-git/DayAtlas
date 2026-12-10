@@ -78,25 +78,91 @@ final class DayStore {
     }
 
     func updateNote(dateIso: String, note: String?) {
+        mutate(dateIso) { record in
+            let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return DayRecord(
+                date: record.date,
+                title: record.title,
+                points: record.points,
+                distanceMeters: record.distanceMeters,
+                note: (trimmed?.isEmpty == false) ? String(trimmed!.prefix(500)) : nil,
+                photos: record.photos,
+                gpsCheckCount: record.gpsCheckCount,
+                dwellNotes: record.dwellNotes,
+                dwellPhotos: record.dwellPhotos,
+            )
+        }
+    }
+
+    func setPhotos(dateIso: String, photos: [String]) {
+        mutate(dateIso) { record in
+            DayRecord(
+                date: record.date,
+                title: record.title,
+                points: record.points,
+                distanceMeters: record.distanceMeters,
+                note: record.note,
+                photos: Array(photos.prefix(PhotoStore.maxPhotosPerDay)),
+                gpsCheckCount: record.gpsCheckCount,
+                dwellNotes: record.dwellNotes,
+                dwellPhotos: record.dwellPhotos,
+            )
+        }
+    }
+
+    func setDwellNote(dateIso: String, key: Int64, note: String?) {
+        mutate(dateIso) { record in
+            var notes = record.dwellNotes
+            let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let trimmed, !trimmed.isEmpty {
+                notes[key] = String(trimmed.prefix(500))
+            } else {
+                notes.removeValue(forKey: key)
+            }
+            return DayRecord(
+                date: record.date,
+                title: record.title,
+                points: record.points,
+                distanceMeters: record.distanceMeters,
+                note: record.note,
+                photos: record.photos,
+                gpsCheckCount: record.gpsCheckCount,
+                dwellNotes: notes,
+                dwellPhotos: record.dwellPhotos,
+            )
+        }
+    }
+
+    func setDwellPhoto(dateIso: String, key: Int64, fileName: String?) {
+        mutate(dateIso) { record in
+            var photos = record.dwellPhotos
+            if let fileName, !fileName.isEmpty {
+                photos[key] = fileName
+            } else {
+                photos.removeValue(forKey: key)
+            }
+            return DayRecord(
+                date: record.date,
+                title: record.title,
+                points: record.points,
+                distanceMeters: record.distanceMeters,
+                note: record.note,
+                photos: record.photos,
+                gpsCheckCount: record.gpsCheckCount,
+                dwellNotes: record.dwellNotes,
+                dwellPhotos: photos,
+            )
+        }
+    }
+
+    private func mutate(_ dateIso: String, _ body: (DayRecord) -> DayRecord) {
         lock.lock()
         defer { lock.unlock() }
-        var record = loadUnlocked(dateIso) ?? DayRecord.empty(
+        let base = loadUnlocked(dateIso) ?? DayRecord.empty(
             dateIso: dateIso,
             title: DayTitle.format(LocalDay.from(iso: dateIso) ?? LocalDay.today()),
         )
-        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
-        record = DayRecord(
-            date: record.date,
-            title: record.title,
-            points: record.points,
-            distanceMeters: record.distanceMeters,
-            note: (trimmed?.isEmpty == false) ? String(trimmed!.prefix(500)) : nil,
-            photos: record.photos,
-            gpsCheckCount: record.gpsCheckCount,
-            dwellNotes: record.dwellNotes,
-            dwellPhotos: record.dwellPhotos,
-        )
-        persistUnlocked(record)
+        persistUnlocked(body(base))
     }
 
     @discardableResult

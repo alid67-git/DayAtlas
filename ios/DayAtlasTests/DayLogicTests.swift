@@ -118,3 +118,67 @@ final class DayRestoreTests: XCTestCase {
         XCTAssertNil(DayRestore.dateIsoFromFileName("notes.txt"))
     }
 }
+
+final class DwellStopsTests: XCTestCase {
+    func testEmptyOrSingleFreshPointYieldsNothing() {
+        XCTAssertTrue(DwellStops.find(points: []).isEmpty)
+        XCTAssertTrue(DwellStops.find(points: [TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)]).isEmpty)
+    }
+
+    func testShortStayIsIgnored() {
+        let points = (0...20).map { i in
+            TrackPoint(timeMillis: Int64(i) * 30_000, lat: 41.0, lon: 29.0, acc: nil)
+        }
+        XCTAssertTrue(DwellStops.find(points: points).isEmpty)
+    }
+
+    func testFifteenMinuteStayIsDetected() {
+        let points = (0...32).map { i in
+            TrackPoint(timeMillis: Int64(i) * 30_000, lat: 41.01, lon: 29.02, acc: nil)
+        }
+        let stops = DwellStops.find(points: points)
+        XCTAssertEqual(1, stops.count)
+        XCTAssertEqual(0, stops[0].startMillis)
+        XCTAssertEqual(32 * 30_000, stops[0].endMillis)
+        XCTAssertTrue(stops[0].durationMillis >= DwellStops.minDwellMillis)
+    }
+
+    func testCollapsedSamePlacePinWithLastTimeIsDetected() {
+        let pin = TrackPoint(
+            timeMillis: 0,
+            lat: 41.0,
+            lon: 29.0,
+            acc: nil,
+            lastTimeMillis: 20 * 60_000,
+        )
+        let stops = DwellStops.find(points: [pin])
+        XCTAssertEqual(1, stops.count)
+        XCTAssertEqual(20 * 60_000, stops[0].durationMillis)
+    }
+
+    func testLeavingRadiusStartsNewCluster() {
+        let home = (0...40).map { i in
+            TrackPoint(timeMillis: Int64(i) * 30_000, lat: 41.0, lon: 29.0, acc: nil)
+        }
+        let elsewhere = (41...80).map { i in
+            TrackPoint(timeMillis: Int64(i) * 30_000, lat: 41.0, lon: 29.002, acc: nil)
+        }
+        let stops = DwellStops.find(points: home + elsewhere)
+        XCTAssertEqual(2, stops.count)
+    }
+}
+
+final class PromoCodeTests: XCTestCase {
+    func testRedeemAcceptsKnownCode() {
+        let prefs = AppPrefs.shared
+        let before = prefs.promoUnlockExpiresAtMillis
+        prefs.promoUnlockExpiresAtMillis = 0
+        XCTAssertTrue(PromoCode.redeem("dayatlasdost", prefs: prefs))
+        XCTAssertTrue(prefs.promoUnlocked)
+        prefs.promoUnlockExpiresAtMillis = before
+    }
+
+    func testRedeemRejectsBadCode() {
+        XCTAssertFalse(PromoCode.redeem("NOPE"))
+    }
+}

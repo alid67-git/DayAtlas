@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Android Daily tab: day chrome, stats, map, start/stop / daily-mode status.
+/// Android Daily tab: day chrome, stats, map, photos, dwells, start/stop.
 struct DailyView: View {
     @ObservedObject private var locationTracker = LocationTracker.shared
     @State private var selectedDay = LocalDay.today()
@@ -10,11 +10,16 @@ struct DailyView: View {
     @State private var showNoteEditor = false
     @State private var noteDraft = ""
     @State private var mapFullscreen = false
+    @State private var editingDwell: DwellStops.Stop?
+    @State private var showDwellStops = AppPrefs.shared.showDwellStops
 
     private var today: LocalDay { LocalDay.today() }
     private var isToday: Bool { selectedDay == today }
     private var recording: Bool { dailyMode || trackingEnabled }
     private var speed: SpeedStats.Stats { SpeedStats.compute(record.points) }
+    private var dwells: [DwellStops.Stop] {
+        showDwellStops ? DwellStops.find(points: record.points) : []
+    }
 
     var body: some View {
         NavigationStack {
@@ -38,6 +43,11 @@ struct DailyView: View {
             }
             .sheet(isPresented: $showNoteEditor) {
                 noteSheet
+            }
+            .sheet(item: $editingDwell) { stop in
+                DwellStopEditor(dateIso: record.date, stop: stop) {
+                    refresh()
+                }
             }
             .fullScreenCover(isPresented: $mapFullscreen) {
                 fullscreenMap
@@ -69,7 +79,7 @@ struct DailyView: View {
                 .disabled(selectedDay.shifting(days: 1) > today)
             }
             if !isToday {
-                Button("Bugüne dön") {
+                Button(L10n.t("go_today")) {
                     selectedDay = today
                     refresh()
                 }
@@ -84,13 +94,13 @@ struct DailyView: View {
     private var statsStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 12) {
-                statCard("Mesafe", record.points.isEmpty ? "—" : DayTitle.formatDistance(record.distanceMeters))
-                statCard("Son nokta", lastPointText)
-                statCard("Nokta", "\(record.points.count)")
-                statCard("GPS", "\(record.checkCount)")
-                statCard("Max hız", SpeedStats.formatSpeed(speed.maxSpeedKmh))
-                statCard("Ort. hız", SpeedStats.formatSpeed(speed.avgSpeedKmh))
-                statCard("Aktif", SpeedStats.formatActive(speed.activeMillis))
+                statCard(L10n.t("distance"), record.points.isEmpty ? "—" : DayTitle.formatDistance(record.distanceMeters))
+                statCard(L10n.t("last_point"), lastPointText)
+                statCard(L10n.t("points"), "\(record.points.count)")
+                statCard(L10n.t("gps"), "\(record.checkCount)")
+                statCard(L10n.t("max_speed"), SpeedStats.formatSpeed(speed.maxSpeedKmh))
+                statCard(L10n.t("avg_speed"), SpeedStats.formatSpeed(speed.avgSpeedKmh))
+                statCard(L10n.t("active"), SpeedStats.formatActive(speed.activeMillis))
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
@@ -113,14 +123,19 @@ struct DailyView: View {
             if record.points.isEmpty {
                 Color(.secondarySystemBackground)
                     .overlay {
-                        Text(isToday ? "Henüz nokta yok — hareket edin veya bekleyin." : "Bu günde kayıt yok.")
+                        Text(isToday ? L10n.t("no_points_today") : L10n.t("no_points_day"))
                             .font(.footnote)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
                             .padding()
                     }
             } else {
-                RouteMapView(points: record.points, followsUser: isToday && recording)
+                RouteMapView(
+                    points: record.points,
+                    dwellStops: dwells,
+                    followsUser: isToday && recording,
+                    onDwellTap: { editingDwell = $0 },
+                )
             }
             Button {
                 mapFullscreen = true
@@ -137,6 +152,16 @@ struct DailyView: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 8) {
+            PhotoStripView(dateIso: record.date, photos: record.photos) {
+                refresh()
+            }
+
+            if !dwells.isEmpty {
+                Text("\(L10n.t("dwell_stops")): \(dwells.count)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
             if let note = record.note, !note.isEmpty {
                 Text(note)
                     .font(.footnote)
@@ -145,11 +170,11 @@ struct DailyView: View {
             }
             if isToday {
                 if dailyMode {
-                    Text("Günlük mod açıkken kayıt sessizce devam eder. Durdurmak için Ayarlar'dan günlük modu kapatın.")
+                    Text(L10n.t("daily_recording"))
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 } else {
-                    Button(trackingEnabled ? "Durdur" : "Başlat") { toggleTracking() }
+                    Button(trackingEnabled ? L10n.t("stop") : L10n.t("start")) { toggleTracking() }
                         .buttonStyle(.borderedProminent)
                         .tint(Color(red: 0.12, green: 0.44, blue: 0.36))
                 }
@@ -164,14 +189,14 @@ struct DailyView: View {
         NavigationStack {
             TextEditor(text: $noteDraft)
                 .padding()
-                .navigationTitle("Gün notu")
+                .navigationTitle(L10n.t("day_note"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Vazgeç") { showNoteEditor = false }
+                        Button(L10n.t("cancel")) { showNoteEditor = false }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Kaydet") {
+                        Button(L10n.t("save")) {
                             DayStore.shared.updateNote(dateIso: record.date, note: noteDraft)
                             showNoteEditor = false
                             refresh()
@@ -183,23 +208,27 @@ struct DailyView: View {
 
     private var fullscreenMap: some View {
         NavigationStack {
-            RouteMapView(points: record.points)
-                .ignoresSafeArea()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Kapat") { mapFullscreen = false }
-                    }
-                    ToolbarItem(placement: .principal) {
-                        Text(record.title).font(.headline)
-                    }
+            RouteMapView(
+                points: record.points,
+                dwellStops: dwells,
+                onDwellTap: { editingDwell = $0 },
+            )
+            .ignoresSafeArea()
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.t("close")) { mapFullscreen = false }
                 }
+                ToolbarItem(placement: .principal) {
+                    Text(record.title).font(.headline)
+                }
+            }
         }
     }
 
     private var statusText: String {
-        if !isToday { return "Geçmiş gün" }
-        if dailyMode { return "Günlük mod — otomatik kayıt" }
-        return trackingEnabled ? "Kayıt açık" : "Kayıt kapalı"
+        if !isToday { return L10n.t("past_day") }
+        if dailyMode { return L10n.t("daily_recording") }
+        return trackingEnabled ? L10n.t("recording_on") : L10n.t("recording_off")
     }
 
     private var lastPointText: String {
@@ -231,6 +260,7 @@ struct DailyView: View {
         record = DayStore.shared.loadOrEmpty(selectedDay.iso)
         trackingEnabled = AppPrefs.shared.trackingEnabled
         dailyMode = AppPrefs.shared.dailyMode
+        showDwellStops = AppPrefs.shared.showDwellStops
         if dailyMode && isToday {
             LocationTracker.shared.requestWhenInUseAuthorization()
         }

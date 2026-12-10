@@ -1,8 +1,6 @@
 import SwiftUI
 
 struct MoreView: View {
-    @State private var showSettings = false
-
     private var versionText: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
@@ -13,17 +11,20 @@ struct MoreView: View {
         NavigationStack {
             List {
                 Section {
-                    NavigationLink("Ayarlar") { SettingsView(embedded: true) }
-                    NavigationLink("Yardım") { HelpView() }
+                    NavigationLink(L10n.t("settings")) { SettingsView(embedded: true) }
+                    NavigationLink(L10n.t("help")) { HelpView() }
+                    if AppPrefs.shared.paywallEnabled {
+                        NavigationLink(L10n.t("paywall")) { PaywallView() }
+                    }
                 }
-                Section("Hakkında") {
-                    LabeledContent("Sürüm", value: versionText)
+                Section(L10n.t("about")) {
+                    LabeledContent(L10n.t("version"), value: versionText)
                     Text("Android ile aynı gün dosyası formatı (JSON/GPX). Harita ve sekmeler iOS’ta MapKit ile sunulur.")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
             }
-            .navigationTitle("Diğer")
+            .navigationTitle(L10n.t("tab_more"))
         }
     }
 }
