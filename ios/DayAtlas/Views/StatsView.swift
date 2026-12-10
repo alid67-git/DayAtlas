@@ -119,7 +119,7 @@ struct StatsView: View {
         avgSpeed: Double,
         activeMillis: Int64,
         bestDayIso: String?,
-        bestDistance: Double,
+        bestDistance: Double
     ) {
         let distance = days.reduce(0.0) { $0 + $1.distanceMeters }
         let points = days.reduce(0) { $0 + $1.points.count }
