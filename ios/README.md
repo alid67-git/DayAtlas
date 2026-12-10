@@ -2,9 +2,9 @@
 
 Android'deki DayAtlas'ın native Swift/SwiftUI karşılığı. Aynı ürün fikri
 (günlük rota defteri), aynı dosya formatı (`Documents/days/yyyy-MM-dd.json`
-ve `.gpx`, Android'le birebir aynı JSON şeması). 0.5.x ile arka plan kaydı
-myTracks tarzı sürekli GPS + Live Activity (Dynamic Island) kullanır; noktalar
-yine seyrek dosyaya yazılır.
+ve `.gpx`, Android'le birebir aynı JSON şeması). Arka plan kaydı myTracks
+**Diary** modelidir: significant-location + kısa GPS netleştirme (sürekli GPS
+yok — pil için). Live Activity durum gösterir.
 
 ## Ekranlar (Android parity)
 
@@ -18,24 +18,25 @@ yine seyrek dosyaya yazılır.
 **Bilinçli platform farkları (taşınmaz):** Android batarya muafiyeti / OEM autostart / exact alarm; APK otomatik güncelleme; Recents gizleme; istatistik kartı sürükle-sırala / ay çubukları (kozmetik); Usage/OwnerStats. Force-quit sonrası yeniden başlatma yok (myTracks ile aynı Apple kuralı).
 
 
-| | Android | iOS (0.5+) |
+| | Android | iOS |
 | --- | --- | --- |
-| Arka plan GPS | Foreground service + AlarmManager | `startUpdatingLocation` (sürekli) + SLC yedek + Live Activity |
-| Dosyaya yazma | Alarm aralığı | `intervalSeconds` / ~80 m throttle |
-| Reboot sonrası devam | `BOOT_COMPLETED` (OEM izin verirse) | Konum olayıyla sessiz yeniden başlatma (Always + kilit aç + force-quit yok) |
+| Arka plan | Foreground service + AlarmManager | SLC (~500 m) + kısa GPS burst (myTracks Diary) |
+| Ön plan örnekleme | Aynı zamanlayıcı | `requestLocation()` + Ayarlar aralığı |
+| Reboot sonrası devam | `BOOT_COMPLETED` (OEM izin verirse) | SLC uyanma (Always + kilit aç + force-quit yok) |
 | Force-quit | OEM’e göre değişir | Yeniden başlamaz — elle aç |
 
 ## Arka plan / reboot / force-quit / Recents — gerçek kısıtlar
 
 | Senaryo | Durum |
 | --- | --- |
-| Home’a dönmek (kart duruyor) | Çalışır — sürekli GPS + mavi gösterge + Live Activity + **Her Zaman** |
-| Yeniden başlatma | Çalışabilir — Always + kilidi bir kez aç + force-quit yok (SLC wake) |
+| Home’a dönmek (kart duruyor) | Çalışır — SLC + kısa GPS + **Her Zaman** (sürekli GPS yok) |
+| Yeniden başlatma | Çalışabilir — Always + kilidi bir kez aç + force-quit yok |
 | Yukarı kaydırıp kapatmak | **Çalışmaz** — Apple force-quit sonrası konumla yeniden başlatmaz (myTracks da böyle) |
 | Son kullanılanlarda gizle (Android RecentsHider) | **Yok** — iOS public API vermez; UI’yi öldürmek kaydı bozar |
 
-Reboot sonrası uyanma için `startMonitoringSignificantLocationChanges()` yedek
-olarak açık kalır. Ayarlar’daki “Arka plan / yeniden başlatma” metni bunu yazar.
+Pil: sürekli `startUpdatingLocation` (myTracks Trip GPS) bilerek kapalı.
+Diary = seyrek nokta + düşük pil; denser rota için Trip tarzı GPS gerekir ve
+pil artar.
 
 ## CI
 
@@ -70,9 +71,8 @@ Xcode açılınca:
    significant-location-change testi anlamlı değildir.
 3. Uygulamada Ayarlar → Günlük mod'u açın; sistem önce "Uygulamayı
    kullanırken", ardından "Her Zaman" izni soracak — ikisini de kabul edin.
-4. Kayıt açıkken Home’a dönün: mavi konum göstergesi + Dynamic Island görünmeli;
-   yürüyünce mesafe artmalı. Reboot: kilidi açın; SLC ~500 m ile yeniden
-   uyanabilir. Force-quit sonrası elle açmanız gerekir.
+4. Kayıt açıkken Home’a dönün; ~500 m hareketle yeni nokta (kısa GPS burst).
+   Reboot: kilidi açın. Force-quit sonrası elle açın.
 
 ## Android yedeğini geri yükleme
 

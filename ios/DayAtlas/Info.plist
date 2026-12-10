@@ -37,13 +37,13 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 
-	<!-- Continuous GPS + significant-location wake backup while recording. -->
+	<!-- Diary: significant-location + short GPS bursts while recording. -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
 	</array>
 
-	<!-- Dynamic Island / Lock Screen “Trip” Live Activity (myTracks-style). -->
+	<!-- Dynamic Island / Lock Screen Live Activity. -->
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 
@@ -54,14 +54,13 @@
 	<true/>
 
 	<!--
-	 Konum izin metinleri: kayıt açıkken sürekli GPS (mavi durum çubuğu) +
-	 seyrek dosyaya yazma. "Her Zaman" izni Home / kilit / reboot sonrası
-	 devam için gerekir. Force-quit sonrası Apple yeniden başlatmaz.
+	 myTracks Diary tarzı: sürekli GPS yok. Significant-location + kısa GPS.
+	 "Her Zaman" Home / kilit / reboot sonrası devam için. Force-quit yeniden başlatmaz.
 	-->
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>DayAtlas, kayıt açıkken rotanızı çizmek için konumunuzu kullanır.</string>
+	<string>DayAtlas, günlük rotanızı kaydetmek için konumunuzu kullanır.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Kayıt açıkken DayAtlas, Home’a dönünce veya telefon kilitliyken de konum almaya devam etmek için “Her Zaman” izni ister. Yukarı kaydırıp uygulamayı kapatırsanız kayıt durur.</string>
+	<string>Günlük modda DayAtlas, Home veya kilitte de seyrek konum noktası almak için “Her Zaman” ister (pil dostu; sürekli GPS yok). Yukarı kaydırıp kapatırsanız kayıt durur.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>DayAtlas, güne veya durağa fotoğraf eklemek için kamerayı kullanır.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
