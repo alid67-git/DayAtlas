@@ -19,7 +19,7 @@ struct HelpView: View {
         Günlük rota defteri: mesafe ve izi gün gün saklar. myTracks “Diary” gibi pil dostu — sürekli GPS değil.
 
         Günlük mod
-        Açıkken kayıt otomatik devam eder. Arka planda significant-location (~500 m, hücresel/Wi‑Fi); her uyanışta kısa GPS ile nokta netleştirilir. Ön planda Ayarlar aralığında örnek alınır. Sürekli GPS (myTracks “Trip”) bilerek kullanılmaz — pil için.
+        Açıkken kayıt otomatik devam eder. Otomatik kademe (Android ile aynı ladder): durunca SLC + kısa GPS; hareket edince aralık incelir ve hafif GPS açılır; oturunca tekrar kabalaşır. Ayarlar’daki saniye taban aralıktır.
 
         Arka plan / reboot / kapatma
         • Home’a dönmek: SLC ile devam (“Her Zaman” gerekir); Dynamic Island durumu güncellenir.
