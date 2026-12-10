@@ -198,9 +198,9 @@ struct SettingsView: View {
 
             Section("Arka plan / yeniden başlatma") {
                 Text("""
-                Çalışır (Günlük mod + “Her Zaman” konum — myTracks tarzı):
-                • Ana ekrana dönünce sürekli GPS devam eder (mavi durum çubuğu + Dynamic Island).
-                • Noktalar Ayarlar aralığında dosyaya yazılır; significant-location yalnızca uyanma yedeğidir.
+                Çalışır (Günlük mod + “Her Zaman” — myTracks Diary tarzı, pil dostu):
+                • Ana ekrana dönünce significant-location ile devam eder; her uyanışta kısa GPS, sonra GPS kapanır.
+                • Sürekli GPS yok — myTracks günlük modu da böyle; denser “Trip” GPS daha çok pil yer.
                 • Telefonu yeniden başlatıp kilidi bir kez açınca iOS DayAtlas’ı sessizce uyandırabilir.
 
                 Çalışmaz (Apple kuralı — kodla aşılamaz, myTracks da aynı):

@@ -6,12 +6,15 @@ extension Notification.Name {
     static let dayAtlasPointSaved = Notification.Name("com.dayatlas.app.POINT_SAVED")
 }
 
-/// myTracks-style background recording: continuous GPS while tracking is on,
-/// plus significant-location-change as a wake backup if iOS suspends the process.
+/// myTracks **diary mode** style — battery-first daily logging.
 ///
-/// - Home / lock / other apps: `startUpdatingLocation` keeps the process warm
-///   (blue indicator). Points are still throttled to `intervalSeconds` / ~80 m.
-/// - Force-quit (swipe up): Apple still will not relaunch — same as myTracks docs.
+/// - Background: `significant-location-change` (cell/Wi‑Fi). On each wake,
+///   briefly turn on GPS for one accurate fix, then stop continuous updates.
+/// - Foreground: timer + `requestLocation()` at `intervalSeconds`.
+/// - Force-quit: Apple still will not relaunch until the user opens the app.
+///
+/// Continuous `startUpdatingLocation` (myTracks regular “Trip” GPS) drains
+/// battery; DayAtlas günlük mod deliberately does not use that path.
 final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = LocationTracker()
 
@@ -20,6 +23,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     private let manager = CLLocationManager()
     private var foregroundTimer: Timer?
+    private var accuracyBurstActive = false
+    private var accuracyBurstGeneration = 0
     private var lastAcceptedAt: Date?
     private var lastAcceptedCoord: CLLocationCoordinate2D?
 
@@ -27,12 +32,13 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         authorizationStatus = manager.authorizationStatus
         super.init()
         manager.delegate = self
+        // Coarse until a short accuracy burst; diary should not keep GPS hot.
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
-        manager.distanceFilter = 40
-        manager.pausesLocationUpdatesAutomatically = false
-        manager.activityType = .otherNavigation
+        manager.distanceFilter = kCLDistanceFilterNone
+        manager.pausesLocationUpdatesAutomatically = true
+        manager.activityType = .other
         manager.allowsBackgroundLocationUpdates = true
-        manager.showsBackgroundLocationIndicator = true
+        manager.showsBackgroundLocationIndicator = false
         NotificationCenter.default.addObserver(
             self, selector: #selector(appDidBecomeActive),
             name: UIApplication.didBecomeActiveNotification, object: nil,
@@ -70,11 +76,9 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
             return
         }
         manager.allowsBackgroundLocationUpdates = true
-        manager.showsBackgroundLocationIndicator = true
-        // Continuous GPS — myTracks “regular recording” path (works while
-        // backgrounded; stops on force-quit).
-        manager.startUpdatingLocation()
-        // SLC wake backup if the OS later terminates us (not user force-quit).
+        // Diary: no continuous GPS — only SLC + short accuracy bursts.
+        manager.stopUpdatingLocation()
+        manager.showsBackgroundLocationIndicator = false
         if hasAlwaysPermission {
             manager.startMonitoringSignificantLocationChanges()
         }
@@ -86,6 +90,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func pause() {
+        stopAccuracyBurst()
         manager.stopUpdatingLocation()
         manager.stopMonitoringSignificantLocationChanges()
         stopForegroundTimer()
@@ -95,6 +100,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     func sampleNow() {
         guard hasAnyLocationPermission else { return }
+        // One-shot fix — lighter than leaving GPS running.
         manager.requestLocation()
     }
 
@@ -106,7 +112,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     @objc private func appWillResignActive() {
         stopForegroundTimer()
-        // Keep continuous GPS + SLC armed in background.
+        // Keep SLC armed; do not leave continuous GPS on in background.
+        stopAccuracyBurst()
     }
 
     private func startForegroundTimer() {
@@ -122,10 +129,36 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         foregroundTimer = nil
     }
 
+    /// myTracks diary: after SLC (or a coarse fix), briefly use GPS for accuracy.
+    private func startAccuracyBurst() {
+        guard !accuracyBurstActive else { return }
+        accuracyBurstActive = true
+        accuracyBurstGeneration += 1
+        let generation = accuracyBurstGeneration
+        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        manager.showsBackgroundLocationIndicator = true
+        manager.startUpdatingLocation()
+        // Dispatch works in background location wake; RunLoop Timer may not.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            guard let self, self.accuracyBurstGeneration == generation else { return }
+            self.stopAccuracyBurst()
+        }
+    }
+
+    private func stopAccuracyBurst() {
+        guard accuracyBurstActive else { return }
+        accuracyBurstActive = false
+        accuracyBurstGeneration += 1
+        manager.stopUpdatingLocation()
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.showsBackgroundLocationIndicator = false
+    }
+
     private func shouldAccept(_ location: CLLocation) -> Bool {
+        // Prefer a usable fix; SLC coarse points often have large accuracy.
+        if location.horizontalAccuracy < 0 { return false }
         let minInterval = TimeInterval(AppPrefs.shared.intervalSeconds)
         if let last = lastAcceptedAt, location.timestamp.timeIntervalSince(last) < minInterval {
-            // Allow same-place refresh only after half interval if we moved.
             if let prev = lastAcceptedCoord {
                 let moved = CLLocation(latitude: prev.latitude, longitude: prev.longitude)
                     .distance(from: location)
@@ -136,6 +169,18 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
             if location.timestamp.timeIntervalSince(last) < minInterval / 2 { return false }
         }
         return true
+    }
+
+    private func save(_ location: CLLocation) {
+        lastAcceptedAt = location.timestamp
+        lastAcceptedCoord = location.coordinate
+        let taskId = UIApplication.shared.beginBackgroundTask(withName: "DayAtlas.save")
+        DayStore.shared.append(location: location)
+        NotificationCenter.default.post(name: .dayAtlasPointSaved, object: nil)
+        RecordingLiveActivity.startOrUpdate()
+        if taskId != .invalid {
+            UIApplication.shared.endBackgroundTask(taskId)
+        }
     }
 
     // MARK: - CLLocationManagerDelegate
@@ -153,20 +198,36 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard AppPrefs.shared.trackingEnabled else { return }
         guard let location = locations.last else { return }
-        guard shouldAccept(location) else {
-            RecordingLiveActivity.startOrUpdate()
+
+        if accuracyBurstActive {
+            // Wait for a decent GPS fix, then shut GPS off again.
+            if location.horizontalAccuracy > 0, location.horizontalAccuracy <= 65 {
+                if shouldAccept(location) {
+                    save(location)
+                } else {
+                    RecordingLiveActivity.startOrUpdate()
+                }
+                stopAccuracyBurst()
+            }
             return
         }
-        lastAcceptedAt = location.timestamp
-        lastAcceptedCoord = location.coordinate
-        let taskId = UIApplication.shared.beginBackgroundTask(withName: "DayAtlas.save")
-        DayStore.shared.append(location: location)
-        NotificationCenter.default.post(name: .dayAtlasPointSaved, object: nil)
-        RecordingLiveActivity.startOrUpdate()
-        if taskId != .invalid {
-            UIApplication.shared.endBackgroundTask(taskId)
+
+        // SLC / one-shot requestLocation delivery: refine with a short GPS burst
+        // when accuracy is poor; otherwise accept immediately.
+        if location.horizontalAccuracy < 0 || location.horizontalAccuracy > 100 {
+            startAccuracyBurst()
+            return
+        }
+        if shouldAccept(location) {
+            save(location)
+        } else {
+            RecordingLiveActivity.startOrUpdate()
         }
     }
 
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        if accuracyBurstActive {
+            stopAccuracyBurst()
+        }
+    }
 }
