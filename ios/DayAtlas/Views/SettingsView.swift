@@ -65,8 +65,9 @@ struct SettingsView: View {
                 }
                 .onChange(of: interval) { newValue in
                     AppPrefs.shared.intervalSeconds = newValue
+                    LocationTracker.shared.applyTier(sample: true)
                 }
-                Text("Bu aralık yalnızca uygulama ön plandayken uygulanır (Android ile aynı seçenekler). Arka planda / kilitliyken iOS yalnızca belirgin (≈500 m) yer değişikliklerinde uyandırır.")
+                Text("Taban aralık. Otomatik kademe: hareket edince ~10 sn’ye iner, oturunca kademeli kabalaşır (Android ladder). Idle iken arka plan SLC (~500 m) + kısa GPS.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
@@ -198,9 +199,9 @@ struct SettingsView: View {
 
             Section("Arka plan / yeniden başlatma") {
                 Text("""
-                Çalışır (Günlük mod + “Her Zaman” — myTracks Diary tarzı, pil dostu):
-                • Ana ekrana dönünce significant-location ile devam eder; her uyanışta kısa GPS, sonra GPS kapanır.
-                • Sürekli GPS yok — myTracks günlük modu da böyle; denser “Trip” GPS daha çok pil yer.
+                Çalışır (Günlük mod + “Her Zaman” — otomatik kademeli GPS):
+                • Durunca: SLC + kısa GPS (pil düşük).
+                • Hareket / CoreMotion: aralık ~10 sn’ye iner, hafif sürekli GPS; oturunca ladder kabalaşır.
                 • Telefonu yeniden başlatıp kilidi bir kez açınca iOS DayAtlas’ı sessizce uyandırabilir.
 
                 Çalışmaz (Apple kuralı — kodla aşılamaz, myTracks da aynı):

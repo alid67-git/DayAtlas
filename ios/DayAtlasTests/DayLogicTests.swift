@@ -245,3 +245,36 @@ final class PromoCodeTests: XCTestCase {
         XCTAssertFalse(PromoCode.redeem("NOPE"))
     }
 }
+
+final class StationaryBackoffTests: XCTestCase {
+    func testMotionDropsToFloor() {
+        let base = 180
+        var state = StationaryBackoff.reset(userBaseSeconds: base)
+        state = StationaryBackoff.onSample(
+            lat: 41.0, lon: 29.0, userBaseSeconds: base, state: state,
+        )
+        // ~200 m east — first off-circle tips to motion floor, keeps anchor.
+        state = StationaryBackoff.onSample(
+            lat: 41.0, lon: 29.0025, userBaseSeconds: base, state: state,
+        )
+        XCTAssertEqual(state.effectiveIntervalSeconds, 10)
+        XCTAssertEqual(state.movingStreak, 1)
+    }
+
+    func testStationaryCoarsensAfterStreak() {
+        let base = 10
+        var state = StationaryBackoff.State(
+            effectiveIntervalSeconds: 10,
+            stationaryStreak: 0,
+            lastLat: 41.0,
+            lastLon: 29.0,
+            movingStreak: 0,
+        )
+        for _ in 0..<3 {
+            state = StationaryBackoff.onSample(
+                lat: 41.0, lon: 29.0, userBaseSeconds: base, state: state,
+            )
+        }
+        XCTAssertEqual(state.effectiveIntervalSeconds, 20)
+    }
+}

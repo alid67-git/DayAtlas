@@ -18,7 +18,12 @@ enum TrackingController {
     }
 
     static func start(sampleSoon: Bool = true) {
-        AppPrefs.shared.trackingEnabled = true
+        let prefs = AppPrefs.shared
+        let wasOff = !prefs.trackingEnabled
+        prefs.trackingEnabled = true
+        if wasOff {
+            prefs.resetStationaryBackoff()
+        }
         LocationTracker.shared.requestWhenInUseAuthorization()
         LocationTracker.shared.requestAlwaysAuthorizationIfNeeded()
         LocationTracker.shared.resume()
@@ -29,6 +34,7 @@ enum TrackingController {
 
     static func stop() {
         AppPrefs.shared.trackingEnabled = false
+        AppPrefs.shared.resetStationaryBackoff()
         LocationTracker.shared.pause()
     }
 

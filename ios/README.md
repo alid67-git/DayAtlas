@@ -2,9 +2,9 @@
 
 Android'deki DayAtlas'ın native Swift/SwiftUI karşılığı. Aynı ürün fikri
 (günlük rota defteri), aynı dosya formatı (`Documents/days/yyyy-MM-dd.json`
-ve `.gpx`, Android'le birebir aynı JSON şeması). Arka plan kaydı myTracks
-**Diary** modelidir: significant-location + kısa GPS netleştirme (sürekli GPS
-yok — pil için). Live Activity durum gösterir.
+ve `.gpx`, Android'le birebir aynı JSON şeması). Arka plan kaydı **otomatik kademeli**: durunca SLC + kısa GPS; hareket edince
+Android’deki gibi ladder ile sık örnekleme + hafif GPS; oturunca kabalaşır.
+Live Activity durum gösterir.
 
 ## Ekranlar (Android parity)
 

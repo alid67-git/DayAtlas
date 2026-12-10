@@ -60,7 +60,9 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>DayAtlas, günlük rotanızı kaydetmek için konumunuzu kullanır.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Günlük modda DayAtlas, Home veya kilitte de seyrek konum noktası almak için “Her Zaman” ister (pil dostu; sürekli GPS yok). Yukarı kaydırıp kapatırsanız kayıt durur.</string>
+	<string>Günlük modda DayAtlas, Home veya kilitte de konum almak için “Her Zaman” ister (otomatik kademe: durunca seyrek, hareket edince daha sık). Yukarı kaydırıp kapatırsanız kayıt durur.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>DayAtlas, hareket ettiğinizi algılayıp GPS örneklemesini otomatik sıklaştırmak için hareket verisini kullanır.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>DayAtlas, güne veya durağa fotoğraf eklemek için kamerayı kullanır.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
