@@ -7,6 +7,9 @@ final class DayStore {
 
     private let lock = NSLock()
     private let fileManager = FileManager.default
+    /// Soft-spike hold (Android DayStore pendingPoint).
+    private var pendingPoint: TrackPoint?
+    private var pendingDateIso: String?
 
     var daysDirectory: URL {
         let docs = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -169,36 +172,179 @@ final class DayStore {
     func append(location: CLLocation, timeZone: TimeZone = .current) -> DayRecord {
         lock.lock()
         defer { lock.unlock() }
+        // Prefer wall clock for the calendar day (Android SampleDayBucket idea);
+        // GPS timestamp still stamps the point.
+        let wall = Date()
         let timeMillis = Int64((location.timestamp.timeIntervalSince1970 * 1000).rounded())
-        let day = LocalDay.from(date: location.timestamp, timeZone: timeZone)
-        let existing = loadUnlocked(day.iso)
-            ?? DayRecord.empty(dateIso: day.iso, title: DayTitle.format(day))
-        let candidate = TrackPoint(
+        let day = LocalDay.from(date: wall, timeZone: timeZone)
+        let iso = day.iso
+        if pendingDateIso != nil, pendingDateIso != iso {
+            pendingPoint = nil
+            pendingDateIso = nil
+        }
+        var existing = loadUnlocked(iso)
+            ?? DayRecord.empty(dateIso: iso, title: DayTitle.format(day))
+        let point = TrackPoint(
             timeMillis: timeMillis,
             lat: location.coordinate.latitude,
             lon: location.coordinate.longitude,
             acc: location.horizontalAccuracy >= 0 ? location.horizontalAccuracy : nil,
         )
+        let pending = (pendingDateIso == iso) ? pendingPoint : nil
+        let lastCommitted = existing.points.last
 
-        var points = existing.points
-        var gpsChecks = max(existing.gpsCheckCount, points.count) + 1
+        if let pending, let lastCommitted {
+            switch SpikeConfirm.decide(
+                lastCommitted: lastCommitted,
+                pending: pending,
+                candidate: point,
+            ) {
+            case .dropPending(let candidate):
+                pendingPoint = nil
+                pendingDateIso = nil
+                if !JumpFilter.shouldAccept(existing: existing.points, candidate: candidate) {
+                    return existing
+                }
+                return commitCandidateUnlocked(existing, candidate)
+            case .commitPendingThen(let held, let candidate):
+                pendingPoint = nil
+                pendingDateIso = nil
+                existing = commitGeometryUnlocked(existing, held)
+                if !JumpFilter.shouldAccept(existing: existing.points, candidate: candidate) {
+                    return existing
+                }
+                return commitCandidateUnlocked(existing, candidate)
+            case .hold(let nextPending):
+                pendingPoint = nextPending
+                pendingDateIso = iso
+                let updated = withCheckBump(existing)
+                persistUnlocked(updated)
+                return updated
+            case .process:
+                break
+            }
+        }
 
-        if let last = points.last {
-            let drift = Geo.haversineMeters(last.lat, last.lon, candidate.lat, candidate.lon)
+        if !JumpFilter.shouldAccept(existing: existing.points, candidate: point) {
+            return existing
+        }
+
+        switch SpikeConfirm.decide(
+            lastCommitted: existing.points.last,
+            pending: nil,
+            candidate: point,
+        ) {
+        case .hold(let held):
+            pendingPoint = held
+            pendingDateIso = iso
+            let updated = withCheckBump(existing)
+            persistUnlocked(updated)
+            return updated
+        case .process(let candidate):
+            return commitCandidateUnlocked(existing, candidate)
+        default:
+            return commitCandidateUnlocked(existing, point)
+        }
+    }
+
+    @discardableResult
+    func removePointAt(dateIso: String, index: Int) -> DayRecord? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard var existing = loadUnlocked(dateIso),
+              existing.points.indices.contains(index) else {
+            return nil
+        }
+        existing = DayRecord(
+            date: existing.date,
+            title: existing.title,
+            points: {
+                var pts = existing.points
+                pts.remove(at: index)
+                return pts
+            }(),
+            distanceMeters: 0,
+            note: existing.note,
+            photos: existing.photos,
+            gpsCheckCount: existing.gpsCheckCount,
+            dwellNotes: existing.dwellNotes,
+            dwellPhotos: existing.dwellPhotos,
+        )
+        if existing.points.isEmpty,
+           (existing.note == nil || existing.note?.isEmpty == true),
+           existing.photos.isEmpty,
+           existing.dwellNotes.isEmpty,
+           existing.dwellPhotos.isEmpty {
+            try? fileManager.removeItem(at: jsonURL(for: dateIso))
+            try? fileManager.removeItem(at: gpxURL(for: dateIso))
+            return DayRecord.empty(dateIso: dateIso, title: existing.title)
+        }
+        let updated = DayRecord(
+            date: existing.date,
+            title: existing.title,
+            points: existing.points,
+            distanceMeters: Geo.pathLengthMeters(existing.points),
+            note: existing.note,
+            photos: existing.photos,
+            gpsCheckCount: existing.gpsCheckCount,
+            dwellNotes: existing.dwellNotes,
+            dwellPhotos: existing.dwellPhotos,
+        )
+        persistUnlocked(updated)
+        return updated
+    }
+
+    /// Persist TrackHeal display cleanup into the day file (user-initiated).
+    @discardableResult
+    func applyTrackHeal(dateIso: String) -> DayRecord? {
+        guard let existing = load(dateIso) else { return nil }
+        let healed = TrackHeal.withoutReconnectTeleports(existing.points)
+        guard healed.count != existing.points.count || healed != existing.points else {
+            return existing
+        }
+        let updated = DayRecord(
+            date: existing.date,
+            title: existing.title,
+            points: healed,
+            distanceMeters: Geo.pathLengthMeters(healed),
+            note: existing.note,
+            photos: existing.photos,
+            gpsCheckCount: existing.gpsCheckCount,
+            dwellNotes: existing.dwellNotes,
+            dwellPhotos: existing.dwellPhotos,
+        )
+        replaceDay(updated)
+        return updated
+    }
+
+    private func withCheckBump(_ record: DayRecord) -> DayRecord {
+        DayRecord(
+            date: record.date,
+            title: record.title,
+            points: record.points,
+            distanceMeters: record.distanceMeters,
+            note: record.note,
+            photos: record.photos,
+            gpsCheckCount: max(record.gpsCheckCount, record.points.count) + 1,
+            dwellNotes: record.dwellNotes,
+            dwellPhotos: record.dwellPhotos,
+        )
+    }
+
+    private func commitCandidateUnlocked(_ existing: DayRecord, _ point: TrackPoint) -> DayRecord {
+        let nextChecks = max(existing.gpsCheckCount, existing.points.count) + 1
+        if let last = existing.points.last {
+            let drift = Geo.haversineMeters(last.lat, last.lon, point.lat, point.lon)
             if drift < Geo.samePlaceRadiusM {
-                // Same-place refresh: keep pin, bump lastTimeMillis.
                 let refreshed = TrackPoint(
                     timeMillis: last.timeMillis,
                     lat: last.lat,
                     lon: last.lon,
-                    acc: candidate.acc ?? last.acc,
-                    lastTimeMillis: timeMillis,
+                    acc: point.acc ?? last.acc,
+                    lastTimeMillis: max(point.timeMillis, last.lastTimeMillis),
                 )
+                var points = existing.points
                 points[points.count - 1] = refreshed
-            } else if JumpFilter.shouldAccept(existing: points, candidate: candidate) {
-                points.append(candidate)
-            } else {
-                // Reject teleport; still count the GPS check.
                 let updated = DayRecord(
                     date: existing.date,
                     title: existing.title,
@@ -206,17 +352,24 @@ final class DayStore {
                     distanceMeters: Geo.pathLengthMeters(points),
                     note: existing.note,
                     photos: existing.photos,
-                    gpsCheckCount: gpsChecks,
+                    gpsCheckCount: nextChecks,
                     dwellNotes: existing.dwellNotes,
                     dwellPhotos: existing.dwellPhotos,
                 )
                 persistUnlocked(updated)
                 return updated
             }
-        } else {
-            points.append(candidate)
         }
+        return commitGeometryUnlocked(existing, point, nextChecks)
+    }
 
+    private func commitGeometryUnlocked(
+        _ existing: DayRecord,
+        _ point: TrackPoint,
+        _ gpsChecks: Int? = nil,
+    ) -> DayRecord {
+        var points = existing.points
+        points.append(point)
         let updated = DayRecord(
             date: existing.date,
             title: existing.title,
@@ -224,7 +377,7 @@ final class DayStore {
             distanceMeters: Geo.pathLengthMeters(points),
             note: existing.note,
             photos: existing.photos,
-            gpsCheckCount: gpsChecks,
+            gpsCheckCount: gpsChecks ?? (max(existing.gpsCheckCount, existing.points.count) + 1),
             dwellNotes: existing.dwellNotes,
             dwellPhotos: existing.dwellPhotos,
         )

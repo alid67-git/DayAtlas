@@ -102,7 +102,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     private func startForegroundTimer() {
         stopForegroundTimer()
-        let interval = TimeInterval(AppPrefs.shared.intervalMinutes * 60)
+        let interval = TimeInterval(AppPrefs.shared.intervalSeconds)
         foregroundTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             self?.sampleNow()
         }
