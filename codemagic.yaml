@@ -234,8 +234,11 @@ workflows:
           # Host IPA+manifest via raw.githack after CI commits them, but the
           # release assets remain the source of truth for downloads.
           # Install page uses Pages after merge; branch CDN works immediately.
-          IPA_URL="https://alid67-git.github.io/DayAtlas/adhoc/DayAtlas.ipa"
-          MANIFEST_URL="https://alid67-git.github.io/DayAtlas/adhoc/manifest.plist"
+          # Pages serves repo files; Release alone is not enough — Safari was
+          # still installing the committed 0.4.1 IPA / cached jsDelivr pin.
+          CACHE_BUST="${VERSION}-${BUILD}"
+          IPA_URL="https://alid67-git.github.io/DayAtlas/adhoc/DayAtlas.ipa?v=${CACHE_BUST}"
+          MANIFEST_URL="https://alid67-git.github.io/DayAtlas/adhoc/manifest.plist?v=${CACHE_BUST}"
           INSTALL_PAGE="https://alid67-git.github.io/DayAtlas/install-adhoc.html"
           export MANIFEST_URL
 
@@ -282,8 +285,6 @@ workflows:
           body = body.replace("VERSION", version).replace("BUILD", build)
           lines = [(line[10:] if line.startswith("          ") else line) for line in body.splitlines()]
           pathlib.Path(out_dir, "manifest.plist").write_text("\n".join(lines) + "\n", encoding="utf-8")
-          # Also stage copies for the adhoc/ Pages path committed by humans/CI.
-          pathlib.Path(out_dir, "DayAtlas.ipa")
           itms = "itms-services://?action=download-manifest&url=" + urllib.parse.quote(manifest_url, safe="")
           pathlib.Path(out_dir, "INSTALL.txt").write_text(
             f"DayAtlas Ad Hoc OTA\nVersion: {version} ({build})\n\n"
@@ -293,6 +294,24 @@ workflows:
             f"Direct: {itms}\n",
             encoding="utf-8",
           )
+          # Refresh install button label + cache-bust query for Pages.
+          page = pathlib.Path("install-adhoc.html")
+          if page.exists():
+            html = page.read_text(encoding="utf-8")
+            import re
+            html = re.sub(
+              r'href="itms-services://[^"]+"',
+              f'href="{itms.replace("&", "&amp;")}"',
+              html,
+              count=1,
+            )
+            html = re.sub(
+              r"DayAtlas’ı Yükle(?: \([^)]*\))?",
+              f"DayAtlas’ı Yükle ({version})",
+              html,
+              count=1,
+            )
+            page.write_text(html, encoding="utf-8")
           pathlib.Path("/tmp/DAYATLAS_ITMS_URL.txt").write_text(itms + "\n", encoding="utf-8")
           print("ITMS:", itms)
           ' "$OUT" "$IPA_URL" "$BUNDLE_ID" "$VERSION" "$BUILD" "$INSTALL_PAGE"
@@ -307,6 +326,34 @@ workflows:
             "$OUT/DayAtlas.ipa" \
             "$OUT/manifest.plist" \
             "$OUT/INSTALL.txt"
+
+          # Commit IPA into adhoc/ so GitHub Pages serves the new build (Release
+          # alone is not enough — install page points at github.io/adhoc/).
+          git config user.email "codemagic-bot@dayatlas.app"
+          git config user.name "Codemagic Ad Hoc"
+          git fetch origin main
+          git checkout -B adhoc-pages-publish origin/main
+          mkdir -p adhoc
+          cp "$OUT/DayAtlas.ipa" adhoc/DayAtlas.ipa
+          cp "$OUT/manifest.plist" adhoc/manifest.plist
+          python3 - "$VERSION" "$MANIFEST_URL" <<'PY'
+          import pathlib, re, sys, urllib.parse
+          version, manifest_url = sys.argv[1], sys.argv[2]
+          itms = "itms-services://?action=download-manifest&url=" + urllib.parse.quote(manifest_url, safe="")
+          href = 'href="' + itms.replace("&", "&amp;") + '"'
+          page = pathlib.Path("install-adhoc.html")
+          html = page.read_text(encoding="utf-8")
+          html = re.sub(r'href="itms-services://[^"]+"', href, html, count=1)
+          html = re.sub(r"DayAtlas’ı Yükle(?: \([^)]*\))?", f"DayAtlas’ı Yükle ({version})", html, count=1)
+          page.write_text(html, encoding="utf-8")
+          PY
+          git add adhoc/DayAtlas.ipa adhoc/manifest.plist install-adhoc.html
+          if git diff --cached --quiet; then
+            echo "No Pages asset changes to commit"
+          else
+            git commit -m "chore(ios): publish Ad Hoc ${VERSION} (${BUILD}) to GitHub Pages"
+            git push origin HEAD:main
+          fi
 
           echo "=========================================="
           echo "INSTALL PAGE: ${INSTALL_PAGE}"
