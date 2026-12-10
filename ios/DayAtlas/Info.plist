@@ -37,6 +37,12 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 
+	<!-- Significant-location-change arka plan uyanması için gerekli. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+
 	<!-- Dosyalar uygulamasında Documents/days görünür; Android yedeği buraya da konabilir. -->
 	<key>UIFileSharingEnabled</key>
 	<true/>

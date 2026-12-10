@@ -30,21 +30,37 @@ final class DayTitleTests: XCTestCase {
         let day = LocalDay(year: 2026, month: 8, day: 28)
         XCTAssertEqual(day.iso, "2026-08-28")
     }
+
+    func testFromIsoAndShift() {
+        let day = LocalDay.from(iso: "2026-12-10")
+        XCTAssertEqual(day?.iso, "2026-12-10")
+        XCTAssertEqual(day?.shifting(days: -1).iso, "2026-12-09")
+    }
 }
 
 final class DayJsonTests: XCTestCase {
-    func testRoundTripPreservesPoints() throws {
+    func testRoundTripPreservesPointsAndNote() throws {
         let record = DayRecord(
             date: "2026-08-28",
             title: "Günlük 28 Ağu 2026",
-            points: [TrackPoint(timeMillis: 1_000, lat: 41.01, lon: 29.02, acc: 12.5)],
+            points: [TrackPoint(timeMillis: 1_000, lat: 41.01, lon: 29.02, acc: 12.5, lastTimeMillis: 1_500)],
             distanceMeters: 0,
+            note: "test notu",
+            photos: ["a.jpg"],
+            gpsCheckCount: 3,
+            dwellNotes: [1_000: "durak"],
+            dwellPhotos: [:],
         )
         let parsed = try DayJson.fromJson(Data(DayJson.toJson(record).utf8))
         XCTAssertEqual(record.date, parsed.date)
         XCTAssertEqual(record.title, parsed.title)
         XCTAssertEqual(1, parsed.points.count)
         XCTAssertEqual(41.01, parsed.points[0].lat, accuracy: 1e-6)
+        XCTAssertEqual(1_500, parsed.points[0].lastTimeMillis)
+        XCTAssertEqual("test notu", parsed.note)
+        XCTAssertEqual(["a.jpg"], parsed.photos)
+        XCTAssertEqual(3, parsed.gpsCheckCount)
+        XCTAssertEqual("durak", parsed.dwellNotes[1_000])
         XCTAssertTrue(DayJson.toGpx(record).contains("<trkpt"))
     }
 
@@ -57,6 +73,11 @@ final class DayJsonTests: XCTestCase {
                 TrackPoint(timeMillis: 1_699_344_060_000, lat: 7.89, lon: 98.39, acc: nil),
             ],
             distanceMeters: 0,
+            note: nil,
+            photos: [],
+            gpsCheckCount: 2,
+            dwellNotes: [:],
+            dwellPhotos: [:],
         )
         let gpx = DayJson.toGpx(record)
         let parsed = DayJson.fromGpx(dateIso: "2026-11-07", raw: gpx)
@@ -64,6 +85,29 @@ final class DayJsonTests: XCTestCase {
         XCTAssertEqual(2, parsed?.points.count)
         XCTAssertEqual(7.88, parsed?.points[0].lat ?? 0, accuracy: 1e-6)
         XCTAssertEqual("2026-11-07", parsed?.date)
+    }
+}
+
+final class JumpFilterTests: XCTestCase {
+    func testAcceptsSlowMove() {
+        let a = TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)
+        let b = TrackPoint(timeMillis: 60_000, lat: 41.001, lon: 29.0, acc: nil)
+        XCTAssertTrue(JumpFilter.shouldAccept(existing: [a], candidate: b))
+    }
+
+    func testRejectsTeleport() {
+        let a = TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)
+        let b = TrackPoint(timeMillis: 1_000, lat: 42.0, lon: 30.0, acc: nil)
+        XCTAssertFalse(JumpFilter.shouldAccept(existing: [a], candidate: b))
+    }
+}
+
+final class RouteGapsTests: XCTestCase {
+    func testBreaksOnLongGap() {
+        let a = TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)
+        let b = TrackPoint(timeMillis: 10 * 60_000, lat: 41.02, lon: 29.02, acc: nil)
+        XCTAssertTrue(RouteGaps.shouldBreak(previous: a, current: b))
+        XCTAssertEqual([0, 1], RouteGaps.segmentStarts([a, b]))
     }
 }
 

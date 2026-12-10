@@ -3,7 +3,17 @@
 Android'deki DayAtlas'ın native Swift/SwiftUI karşılığı. Aynı ürün fikri
 (seyrek, pil dostu günlük iz), aynı dosya formatı (`Documents/days/yyyy-MM-dd.json`
 ve `.gpx`, Android'le birebir aynı JSON şeması) — ama arka planda **farklı**
-bir mekanizmayla çalışır, çünkü Apple ikisine de izin vermiyor:
+bir mekanizmayla çalışır, çünkü Apple ikisine de izin vermiyor.
+
+## Ekranlar (Android parity)
+
+- **Günlük:** MapKit rota haritası (gap-aware polyline), gün ileri/geri, istatistik şeridi, gün notu, başlat/durdur / günlük mod
+- **İstatistik:** bugün / 7 / 30 / tümü özet + güne detay
+- **Rotalar:** gün listesi, GPX paylaş (tek gün / aralık)
+- **Diğer:** Ayarlar, Yardım, sürüm
+
+Henüz taşınmayan / kısmi: fotoğraf galerisi UI, dwell pin düzenleme UI, çok dilli arayüz (TR metin), StoreKit paywall, klasör otomatik yedek. Veri şeması (`note`, `photos`, `dwellNotes`, …) Android JSON ile uyumlu okur/yazar.
+
 
 | | Android | iOS |
 | --- | --- | --- |

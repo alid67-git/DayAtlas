@@ -19,6 +19,43 @@ struct LocalDay: Equatable {
     }
 
     var iso: String { String(format: "%04d-%02d-%02d", year, month, day) }
+
+    static func from(iso: String) -> LocalDay? {
+        let parts = iso.split(separator: "-")
+        guard parts.count == 3,
+              let y = Int(parts[0]),
+              let m = Int(parts[1]),
+              let d = Int(parts[2]),
+              (1...12).contains(m),
+              (1...31).contains(d) else {
+            return nil
+        }
+        return LocalDay(year: y, month: m, day: d)
+    }
+
+    func shifting(days: Int, timeZone: TimeZone = .current) -> LocalDay {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        var comps = DateComponents()
+        comps.year = year
+        comps.month = month
+        comps.day = day
+        guard let date = calendar.date(from: comps),
+              let shifted = calendar.date(byAdding: .day, value: days, to: date) else {
+            return self
+        }
+        return LocalDay.from(date: shifted, timeZone: timeZone)
+    }
+
+    func startOfDay(timeZone: TimeZone = .current) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        var comps = DateComponents()
+        comps.year = year
+        comps.month = month
+        comps.day = day
+        return calendar.date(from: comps) ?? Date()
+    }
 }
 
 enum DayTitle {
@@ -38,3 +75,4 @@ enum DayTitle {
         return String(format: "%.1f km", meters / 1000.0)
     }
 }
+

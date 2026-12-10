@@ -7,6 +7,9 @@ import UIKit
 /// permission shortcuts, Android backup restore, and — since iOS has no
 /// BOOT_COMPLETED equivalent — an explicit explanation of reboot resume.
 struct SettingsView: View {
+    /// When true (More tab), hide the sheet "Kapat" button — NavigationStack pops instead.
+    var embedded: Bool = false
+
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var locationTracker = LocationTracker.shared
     @State private var dailyMode = AppPrefs.shared.dailyMode
@@ -22,108 +25,118 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationView {
-            Form {
-                Section {
-                    Toggle("Günlük mod", isOn: $dailyMode)
-                        .onChange(of: dailyMode) { newValue in
-                            if newValue {
-                                LocationTracker.shared.requestWhenInUseAuthorization()
-                            }
-                            TrackingController.setDailyMode(newValue)
+        Group {
+            if embedded {
+                formContent
+            } else {
+                NavigationView { formContent }
+            }
+        }
+    }
+
+    private var formContent: some View {
+        Form {
+            Section {
+                Toggle("Günlük mod", isOn: $dailyMode)
+                    .onChange(of: dailyMode) { newValue in
+                        if newValue {
+                            LocationTracker.shared.requestWhenInUseAuthorization()
                         }
-                } footer: {
-                    Text("Açıkken uygulama açılınca veya reboot sonrası ilk kilit açmada bugünün kaydı onay sormadan başlar / devam eder.")
-                }
+                        TrackingController.setDailyMode(newValue)
+                    }
+            } footer: {
+                Text("Açıkken uygulama açılınca veya reboot sonrası ilk kilit açmada bugünün kaydı onay sormadan başlar / devam eder.")
+            }
 
-                Section("Örnekleme aralığı") {
-                    Picker("Dakika", selection: $interval) {
-                        Text("3 dakika").tag(3)
-                        Text("4 dakika").tag(4)
-                        Text("5 dakika (önerilen)").tag(5)
-                    }
-                    .pickerStyle(.segmented)
-                    .onChange(of: interval) { newValue in
-                        AppPrefs.shared.intervalMinutes = newValue
-                    }
-                    Text("Bu aralık yalnızca uygulama ön plandayken uygulanır. Arka planda / kilitliyken iOS yalnızca belirgin (≈500 m) yer değişikliklerinde uyandırır — Apple'ın izin verdiği tek arka plan mekanizması budur.")
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+            Section("Örnekleme aralığı") {
+                Picker("Dakika", selection: $interval) {
+                    Text("3 dakika").tag(3)
+                    Text("4 dakika").tag(4)
+                    Text("5 dakika (önerilen)").tag(5)
                 }
-
-                Section("İzinler") {
-                    LabeledContent("Konum izni", value: authorizationText)
-                    Button("Ayarlar uygulamasını aç") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
-                        }
-                    }
-                    if locationTracker.authorizationStatus == .authorizedWhenInUse {
-                        Button("\"Her Zaman\" izni iste") {
-                            LocationTracker.shared.requestAlwaysAuthorizationIfNeeded()
-                        }
-                    }
+                .pickerStyle(.segmented)
+                .onChange(of: interval) { newValue in
+                    AppPrefs.shared.intervalMinutes = newValue
                 }
-
-                Section {
-                    Button("JSON veya GPX seç…") {
-                        showImporter = true
-                    }
-                    if let statusMessage {
-                        Text(statusMessage)
-                            .font(.footnote)
-                            .foregroundColor(statusIsError ? .red : .secondary)
-                    }
-                } header: {
-                    Text("Android / yedek geri yükle")
-                } footer: {
-                    Text("Android Drive yedeğindeki yyyy-MM-dd.gpx veya .json dosyalarını seç. Aynı gün telefonda varsa üzerine yazılır.")
-                }
-
-                Section("Reboot sonrası devam etme — iOS kısıtları") {
-                    Text("""
-                    1) "Her Zaman" izni reboot'tan önce verilmiş olmalı.
-                    2) Reboot sonrası dosya şifrelemesi nedeniyle telefon en az bir kez kilidi açılana kadar hiçbir konum olayı iletilmez.
-                    3) Uygulamayı görev listesinden yukarı kaydırarak (force-quit) kapattıysan iOS onu konum olayı için tekrar başlatmaz — elle bir kez açman gerekir.
-                    Bunlar Apple'ın platform kısıtlarıdır; DayAtlas bunları aşamaz (Android tarafındaki OEM otomatik-başlat kısıtına benzer).
-                    """)
+                Text("Bu aralık yalnızca uygulama ön plandayken uygulanır. Arka planda / kilitliyken iOS yalnızca belirgin (≈500 m) yer değişikliklerinde uyandırır — Apple'ın izin verdiği tek arka plan mekanizması budur.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
-                }
+            }
 
-                Section("Dosyalar") {
-                    Text(DayStore.shared.daysDirectory.path)
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+            Section("İzinler") {
+                LabeledContent("Konum izni", value: authorizationText)
+                Button("Ayarlar uygulamasını aç") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                if locationTracker.authorizationStatus == .authorizedWhenInUse {
+                    Button("\"Her Zaman\" izni iste") {
+                        LocationTracker.shared.requestAlwaysAuthorizationIfNeeded()
+                    }
                 }
             }
-            .navigationTitle("Ayarlar")
-            .toolbar {
+
+            Section {
+                Button("JSON veya GPX seç…") {
+                    showImporter = true
+                }
+                if let statusMessage {
+                    Text(statusMessage)
+                        .font(.footnote)
+                        .foregroundColor(statusIsError ? .red : .secondary)
+                }
+            } header: {
+                Text("Android / yedek geri yükle")
+            } footer: {
+                Text("Android Drive yedeğindeki yyyy-MM-dd.gpx veya .json dosyalarını seç. Aynı gün telefonda varsa üzerine yazılır.")
+            }
+
+            Section("Reboot sonrası devam etme — iOS kısıtları") {
+                Text("""
+                1) "Her Zaman" izni reboot'tan önce verilmiş olmalı.
+                2) Reboot sonrası dosya şifrelemesi nedeniyle telefon en az bir kez kilidi açılana kadar hiçbir konum olayı iletilmez.
+                3) Uygulamayı görev listesinden yukarı kaydırarak (force-quit) kapattıysan iOS onu konum olayı için tekrar başlatmaz — elle bir kez açman gerekir.
+                Bunlar Apple'ın platform kısıtlarıdır; DayAtlas bunları aşamaz (Android tarafındaki OEM otomatik-başlat kısıtına benzer).
+                """)
+                .font(.footnote)
+                .foregroundColor(.secondary)
+            }
+
+            Section("Dosyalar") {
+                Text(DayStore.shared.daysDirectory.path)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .navigationTitle("Ayarlar")
+        .toolbar {
+            if !embedded {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Kapat") { dismiss() }
                 }
             }
-            .fileImporter(
-                isPresented: $showImporter,
-                allowedContentTypes: [.json, gpxType],
-                allowsMultipleSelection: true
-            ) { result in
-                handleImport(result)
+        }
+        .fileImporter(
+            isPresented: $showImporter,
+            allowedContentTypes: [.json, gpxType],
+            allowsMultipleSelection: true
+        ) { result in
+            handleImport(result)
+        }
+        .alert("Mevcut günlerin üzerine yazılsın mı?", isPresented: $showConflictConfirm) {
+            Button("İptal", role: .cancel) {
+                pendingCandidates = []
             }
-            .alert("Mevcut günlerin üzerine yazılsın mı?", isPresented: $showConflictConfirm) {
-                Button("İptal", role: .cancel) {
-                    pendingCandidates = []
-                }
-                Button("Üzerine yaz", role: .destructive) {
-                    finishImport(pendingCandidates.map(\.incoming))
-                    pendingCandidates = []
-                }
-            } message: {
-                let conflicts = pendingCandidates.filter(\.hasLocalTrack)
-                let labels = conflicts.prefix(5).map(\.dateIso).joined(separator: ", ")
-                let more = conflicts.count > 5 ? "…" : ""
-                Text("\(conflicts.count) günde zaten rota var (\(labels)\(more)). Devam edersen Android yedeği geçerli olur.")
+            Button("Üzerine yaz", role: .destructive) {
+                finishImport(pendingCandidates.map(\.incoming))
+                pendingCandidates = []
             }
+        } message: {
+            let conflicts = pendingCandidates.filter(\.hasLocalTrack)
+            let labels = conflicts.prefix(5).map(\.dateIso).joined(separator: ", ")
+            let more = conflicts.count > 5 ? "…" : ""
+            Text("\(conflicts.count) günde zaten rota var (\(labels)\(more)). Devam edersen Android yedeği geçerli olur.")
         }
     }
 

@@ -6,7 +6,7 @@ struct DayAtlasApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootTabView()
         }
     }
 }

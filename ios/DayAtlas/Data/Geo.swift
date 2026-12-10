@@ -4,6 +4,8 @@ import Foundation
 /// compute the same distance for the same points.
 enum Geo {
     private static let earthRadiusM = 6_371_000.0
+    /// Same-place pin collapse radius (Android Geo.SAME_PLACE_RADIUS_M).
+    static let samePlaceRadiusM = 80.0
 
     static func haversineMeters(_ lat1: Double, _ lon1: Double, _ lat2: Double, _ lon2: Double) -> Double {
         let dLat = (lat2 - lat1) * .pi / 180

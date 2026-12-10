@@ -1,9 +1,7 @@
 import Combine
 import SwiftUI
 
-/// Mirrors MainActivity.kt: today's title, recording status, distance, last
-/// point time, and a manual start/stop toggle that's hidden while daily mode
-/// is on (no confirmation dialog in that mode — matches Android).
+/// Legacy single-screen shell kept for previews; production entry is RootTabView.
 struct ContentView: View {
     @ObservedObject private var locationTracker = LocationTracker.shared
     @State private var record: DayRecord = DayStore.shared.loadToday()
