@@ -99,7 +99,7 @@ struct RouteMapView: UIViewRepresentable {
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? MKPolyline {
                 let renderer = MKPolylineRenderer(polyline: polyline)
-                renderer.strokeColor = UIColor(red: 0.12, green: 0.44, blue: 0.36, alpha: 0.95)
+                renderer.strokeColor = UIColor(red: 0.85, green: 0.12, blue: 0.12, alpha: 0.95)
                 renderer.lineWidth = 4
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
@@ -125,7 +125,7 @@ struct RouteMapView: UIViewRepresentable {
             view.annotation = annotation
             view.markerTintColor = annotation.title == "Başlangıç"
                 ? UIColor.systemGreen
-                : UIColor(red: 0.12, green: 0.44, blue: 0.36, alpha: 1)
+                : UIColor(red: 0.85, green: 0.12, blue: 0.12, alpha: 1)
             view.glyphImage = UIImage(systemName: annotation.title == "Başlangıç" ? "flag.fill" : "mappin")
             return view
         }
