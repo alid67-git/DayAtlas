@@ -60,6 +60,9 @@ struct RoutesView: View {
                 }
             }
             .onAppear { reload() }
+            .onReceive(NotificationCenter.default.publisher(for: .dayAtlasDaysDidChange)) { _ in
+                reload()
+            }
         }
     }
 

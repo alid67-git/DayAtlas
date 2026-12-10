@@ -1,14 +1,17 @@
 import MapKit
 import SwiftUI
 
-/// MapKit host: healed polylines, start/end, dwells, jump markers.
+/// MapKit host: healed polylines, start/end, dwells, jumps, note pins, tap→nearest point.
 struct RouteMapView: UIViewRepresentable {
     let points: [TrackPoint]
     var dwellStops: [DwellStops.Stop] = []
     var jumps: [JumpFilter.Jump] = []
+    /// Point arrival millis that have a note/photo but are not covered by a dwell pin.
+    var noteKeys: [Int64] = []
     var followsUser: Bool = false
     var onDwellTap: ((DwellStops.Stop) -> Void)?
     var onJumpTap: ((JumpFilter.Jump) -> Void)?
+    var onPointTap: ((TrackPoint) -> Void)?
 
     private var displayPoints: [TrackPoint] {
         TrackHeal.withoutReconnectTeleports(points)
@@ -20,19 +23,25 @@ struct RouteMapView: UIViewRepresentable {
         map.isRotateEnabled = false
         map.showsCompass = false
         map.showsUserLocation = followsUser
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
+        tap.delegate = context.coordinator
+        map.addGestureRecognizer(tap)
         return map
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
-        context.coordinator.onDwellTap = onDwellTap
-        context.coordinator.onJumpTap = onJumpTap
+        let drawn = displayPoints
+        context.coordinator.points = points
+        context.coordinator.displayPoints = drawn
         context.coordinator.dwellStops = dwellStops
         context.coordinator.jumps = jumps
+        context.coordinator.onDwellTap = onDwellTap
+        context.coordinator.onJumpTap = onJumpTap
+        context.coordinator.onPointTap = onPointTap
         map.showsUserLocation = followsUser
         map.removeOverlays(map.overlays)
         map.removeAnnotations(map.annotations.filter { !($0 is MKUserLocation) })
 
-        let drawn = displayPoints
         let segments = RouteGaps.segments(drawn)
         for segment in segments where segment.count >= 2 {
             let coords = segment.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
@@ -60,6 +69,13 @@ struct RouteMapView: UIViewRepresentable {
             map.addAnnotation(JumpAnnotation(jump: jump))
         }
 
+        let dwellKeys = Set(dwellStops.map(\.noteKey))
+        for key in noteKeys where !dwellKeys.contains(key) {
+            if let point = points.first(where: { $0.timeMillis == key }) {
+                map.addAnnotation(NoteAnnotation(point: point))
+            }
+        }
+
         if !drawn.isEmpty {
             let coords = drawn.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
             var region = regionThatFits(coords)
@@ -71,11 +87,14 @@ struct RouteMapView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator: NSObject, MKMapViewDelegate {
-        var onDwellTap: ((DwellStops.Stop) -> Void)?
-        var onJumpTap: ((JumpFilter.Jump) -> Void)?
+    final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
+        var points: [TrackPoint] = []
+        var displayPoints: [TrackPoint] = []
         var dwellStops: [DwellStops.Stop] = []
         var jumps: [JumpFilter.Jump] = []
+        var onDwellTap: ((DwellStops.Stop) -> Void)?
+        var onJumpTap: ((JumpFilter.Jump) -> Void)?
+        var onPointTap: ((TrackPoint) -> Void)?
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? MKPolyline {
@@ -91,25 +110,14 @@ struct RouteMapView: UIViewRepresentable {
 
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             if annotation is MKUserLocation { return nil }
-            if let dwell = annotation as? DwellAnnotation {
-                let id = "dwell"
-                let view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView
-                    ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: id)
-                view.annotation = annotation
-                view.markerTintColor = UIColor.systemOrange
-                view.glyphImage = UIImage(systemName: "pause.circle.fill")
-                view.canShowCallout = true
-                return view
+            if annotation is DwellAnnotation {
+                return marker(mapView, annotation, id: "dwell", tint: .systemOrange, glyph: "pause.circle.fill")
             }
             if annotation is JumpAnnotation {
-                let id = "jump"
-                let view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView
-                    ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: id)
-                view.annotation = annotation
-                view.markerTintColor = UIColor.systemRed
-                view.glyphImage = UIImage(systemName: "exclamationmark.triangle.fill")
-                view.canShowCallout = true
-                return view
+                return marker(mapView, annotation, id: "jump", tint: .systemRed, glyph: "exclamationmark.triangle.fill")
+            }
+            if annotation is NoteAnnotation {
+                return marker(mapView, annotation, id: "note", tint: .systemPurple, glyph: "text.bubble.fill")
             }
             let id = "pin"
             let view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView
@@ -122,6 +130,22 @@ struct RouteMapView: UIViewRepresentable {
             return view
         }
 
+        private func marker(
+            _ mapView: MKMapView,
+            _ annotation: MKAnnotation,
+            id: String,
+            tint: UIColor,
+            glyph: String,
+        ) -> MKMarkerAnnotationView {
+            let view = mapView.dequeueReusableAnnotationView(withIdentifier: id) as? MKMarkerAnnotationView
+                ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: id)
+            view.annotation = annotation
+            view.markerTintColor = tint
+            view.glyphImage = UIImage(systemName: glyph)
+            view.canShowCallout = true
+            return view
+        }
+
         func mapView(_ mapView: MKMapView, didSelect view: MKAnnotationView) {
             if let dwell = view.annotation as? DwellAnnotation {
                 onDwellTap?(dwell.stop)
@@ -129,7 +153,34 @@ struct RouteMapView: UIViewRepresentable {
             } else if let jump = view.annotation as? JumpAnnotation {
                 onJumpTap?(jump.jump)
                 mapView.deselectAnnotation(view.annotation, animated: false)
+            } else if let note = view.annotation as? NoteAnnotation {
+                onPointTap?(note.point)
+                mapView.deselectAnnotation(view.annotation, animated: false)
             }
+        }
+
+        @objc func handleTap(_ gesture: UITapGestureRecognizer) {
+            guard gesture.state == .ended, let map = gesture.view as? MKMapView else { return }
+            let point = gesture.location(in: map)
+            // Ignore taps that hit an annotation callout/marker — didSelect handles those.
+            let coords = map.convert(point, toCoordinateFrom: map)
+            guard let hit = TrackPointLookup.nearest(
+                points: points,
+                lat: coords.latitude,
+                lon: coords.longitude,
+            ) else { return }
+            if let dwell = TrackPointLookup.dwellCovering(dwells: dwellStops, index: hit.index) {
+                onDwellTap?(dwell)
+            } else {
+                onPointTap?(hit.point)
+            }
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer,
+        ) -> Bool {
+            true
         }
     }
 
@@ -179,6 +230,19 @@ final class JumpAnnotation: NSObject, MKAnnotation {
         self.jump = jump
         self.coordinate = CLLocationCoordinate2D(latitude: jump.point.lat, longitude: jump.point.lon)
         self.title = "Atlama"
+        super.init()
+    }
+}
+
+final class NoteAnnotation: NSObject, MKAnnotation {
+    let point: TrackPoint
+    var coordinate: CLLocationCoordinate2D
+    var title: String?
+
+    init(point: TrackPoint) {
+        self.point = point
+        self.coordinate = CLLocationCoordinate2D(latitude: point.lat, longitude: point.lon)
+        self.title = "Not"
         super.init()
     }
 }

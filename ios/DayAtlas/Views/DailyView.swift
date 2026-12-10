@@ -11,9 +11,11 @@ struct DailyView: View {
     @State private var noteDraft = ""
     @State private var mapFullscreen = false
     @State private var editingDwell: DwellStops.Stop?
+    @State private var editingPoint: PointEdit?
     @State private var showDwellStops = AppPrefs.shared.showDwellStops
     @State private var showJumps = false
     @State private var jumpPendingDelete: JumpFilter.Jump?
+    @State private var showChangelog = false
 
     private var today: LocalDay { LocalDay.today() }
     private var isToday: Bool { selectedDay == today }
@@ -24,6 +26,9 @@ struct DailyView: View {
         showDwellStops ? DwellStops.find(points: record.points) : []
     }
     private var jumps: [JumpFilter.Jump] { JumpFilter.findJumps(record.points) }
+    private var noteKeys: [Int64] {
+        Array(Set(record.dwellNotes.keys).union(record.dwellPhotos.keys))
+    }
 
     var body: some View {
         NavigationStack {
@@ -49,9 +54,10 @@ struct DailyView: View {
                 noteSheet
             }
             .sheet(item: $editingDwell) { stop in
-                DwellStopEditor(dateIso: record.date, stop: stop) {
-                    refresh()
-                }
+                TrackNoteEditor.forDwell(dateIso: record.date, stop: stop) { refresh() }
+            }
+            .sheet(item: $editingPoint) { item in
+                TrackNoteEditor.forPoint(dateIso: record.date, point: item.point) { refresh() }
             }
             .sheet(isPresented: $showJumps) {
                 JumpCleanupView(dateIso: record.date) { refresh() }
@@ -69,14 +75,42 @@ struct DailyView: View {
                 }
                 Button(L10n.t("cancel"), role: .cancel) { jumpPendingDelete = nil }
             }
+            .alert("Yenilikler — v\(appVersion)", isPresented: $showChangelog) {
+                Button("Tamam") {
+                    AppPrefs.shared.lastSeenBuildNoteVersion = appVersion
+                }
+            } message: {
+                Text("SpikeConfirm + TrackHeal, GPS atlama temizleme, nokta notları, 10–300 sn aralık, klasör yedek/geri yükleme, istatistik “Bu ay”.")
+            }
             .fullScreenCover(isPresented: $mapFullscreen) {
                 fullscreenMap
             }
         }
-        .onAppear { refresh() }
+        .onAppear {
+            refresh()
+            maybeShowChangelog()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .dayAtlasPointSaved)) { _ in
             if isToday { refresh() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .dayAtlasDaysDidChange)) { _ in
+            refresh()
+        }
+    }
+
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+    }
+
+    private func maybeShowChangelog() {
+        if AppPrefs.shared.lastSeenBuildNoteVersion != appVersion {
+            showChangelog = true
+        }
+    }
+
+    private func openMapHit(dwell: DwellStops.Stop?, point: TrackPoint?) {
+        if let dwell { editingDwell = dwell }
+        else if let point { editingPoint = PointEdit(point: point) }
     }
 
     private var header: some View {
@@ -162,9 +196,11 @@ struct DailyView: View {
                     points: record.points,
                     dwellStops: dwells,
                     jumps: jumps,
+                    noteKeys: noteKeys,
                     followsUser: isToday && recording,
-                    onDwellTap: { editingDwell = $0 },
+                    onDwellTap: { openMapHit(dwell: $0, point: nil) },
                     onJumpTap: { jumpPendingDelete = $0 },
+                    onPointTap: { openMapHit(dwell: nil, point: $0) },
                 )
             }
             Button {
@@ -242,8 +278,10 @@ struct DailyView: View {
                 points: record.points,
                 dwellStops: dwells,
                 jumps: jumps,
-                onDwellTap: { editingDwell = $0 },
+                noteKeys: noteKeys,
+                onDwellTap: { openMapHit(dwell: $0, point: nil) },
                 onJumpTap: { jumpPendingDelete = $0 },
+                onPointTap: { openMapHit(dwell: nil, point: $0) },
             )
             .ignoresSafeArea()
             .toolbar {
@@ -305,4 +343,9 @@ extension LocalDay: Comparable {
         if lhs.month != rhs.month { return lhs.month < rhs.month }
         return lhs.day < rhs.day
     }
+}
+
+struct PointEdit: Identifiable {
+    let point: TrackPoint
+    var id: Int64 { point.timeMillis }
 }
