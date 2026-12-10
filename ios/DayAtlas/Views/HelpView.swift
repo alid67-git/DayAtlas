@@ -16,15 +16,15 @@ struct HelpView: View {
         DayAtlas — günlük iz
 
         Ne yapar?
-        Seyrek konum noktaları alır; mesafe ve rotayı gün gün saklar. Amaç canlı takip değil, hafif bir günlük harita defteridir.
+        Günlük rota kaydı: mesafe ve izi gün gün saklar. myTracks benzeri sürekli GPS ile Home/kilitte de devam eder; dosyaya yazma Ayarlar aralığıyla seyrek tutulur.
 
         Günlük mod
-        Açıkken kayıt otomatik devam eder. iPhone’da arka planda Apple yalnızca belirgin yer değişikliklerinde (~500 m) uyandırır; Android’deki sabit AlarmManager aralığı birebir kopyalanamaz. Ön plandayken Ayarlar’daki saniye aralığı kullanılır.
+        Açıkken kayıt otomatik devam eder. Arka planda sürekli konum (mavi durum çubuğu + Dynamic Island “Trip”). Noktalar Ayarlar’daki saniye aralığı / ~80 m ile dosyaya yazılır. Significant-location (~500 m) yalnızca süreç uyanması için yedektir.
 
         Arka plan / reboot / kapatma
-        • Home’a dönmek: kayıt devam eder (“Her Zaman” izni gerekir).
+        • Home’a dönmek: kayıt devam eder (“Her Zaman” izni + mavi gösterge).
         • Yeniden başlatma: kilidi bir kez açın; günlük mod açıksa iOS uygulamayı konum olayıyla yeniden başlatabilir.
-        • Yukarı kaydırarak kapatmak: Apple yeniden başlatmaz — elle açın.
+        • Yukarı kaydırarak kapatmak: Apple yeniden başlatmaz — elle açın (myTracks ile aynı).
         • Son kullanılanlarda gizleme: yalnızca Android’de var; iOS’ta mümkün değil.
 
         Harita

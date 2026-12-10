@@ -1,9 +1,10 @@
 # DayAtlas — iOS
 
 Android'deki DayAtlas'ın native Swift/SwiftUI karşılığı. Aynı ürün fikri
-(seyrek, pil dostu günlük iz), aynı dosya formatı (`Documents/days/yyyy-MM-dd.json`
-ve `.gpx`, Android'le birebir aynı JSON şeması) — ama arka planda **farklı**
-bir mekanizmayla çalışır, çünkü Apple ikisine de izin vermiyor.
+(günlük rota defteri), aynı dosya formatı (`Documents/days/yyyy-MM-dd.json`
+ve `.gpx`, Android'le birebir aynı JSON şeması). 0.5.x ile arka plan kaydı
+myTracks tarzı sürekli GPS + Live Activity (Dynamic Island) kullanır; noktalar
+yine seyrek dosyaya yazılır.
 
 ## Ekranlar (Android parity)
 
@@ -14,32 +15,27 @@ bir mekanizmayla çalışır, çünkü Apple ikisine de izin vermiyor.
 
 0.4.x ile tamamlananlar: PhotoStore UI, dwell + nokta notu (harita dokunuşu), 8 dil, StoreKit paywall kabuğu, Files/iCloud klasör yedek/geri yükleme, SpikeConfirm + TrackHeal + GPS atlama temizleme, örnekleme 10–300 sn, istatistik “Bu ay” + max/aktif/en iyi gün, sürüm changelog. Veri şeması Android JSON ile uyumlu.
 
-**Bilinçli platform farkları (taşınmaz):** Android batarya muafiyeti / OEM autostart / exact alarm; APK otomatik güncelleme; arka planda sabit aralıklı AlarmManager (iOS significant-location ~500 m); istatistik kartı sürükle-sırala / ay çubukları (kozmetik); Usage/OwnerStats; Recents gizleme.
+**Bilinçli platform farkları (taşınmaz):** Android batarya muafiyeti / OEM autostart / exact alarm; APK otomatik güncelleme; Recents gizleme; istatistik kartı sürükle-sırala / ay çubukları (kozmetik); Usage/OwnerStats. Force-quit sonrası yeniden başlatma yok (myTracks ile aynı Apple kuralı).
 
 
-| | Android | iOS |
+| | Android | iOS (0.5+) |
 | --- | --- | --- |
-| Arka plan tetikleyici | `AlarmManager` (sabit 3/4/5 dk) | `CLLocationManager` significant-location-change (**mesafe** bazlı, ~500 m) |
-| Reboot sonrası devam | `BOOT_COMPLETED` (OEM izin verirse) | Konum olayıyla sessiz yeniden başlatma (aşağıdaki 3 şart) |
-| Ön planda örnekleme | Aynı zamanlayıcı | Uygulama açıkken ek bir `Timer` ile `requestLocation()`, seçilen aralıkta |
-
-Bu yüzden iOS sürümü Android'deki "her zaman tam olarak 3/4/5 dakikada bir
-nokta" davranışını **arka planda** birebir tekrar edemez. Ayarlar ekranındaki
-aralık seçimi yalnızca uygulama ön plandayken uygulanır; arka planda / kilit
-ekranındayken tetikleyici zaman değil, hareket mesafesidir.
+| Arka plan GPS | Foreground service + AlarmManager | `startUpdatingLocation` (sürekli) + SLC yedek + Live Activity |
+| Dosyaya yazma | Alarm aralığı | `intervalSeconds` / ~80 m throttle |
+| Reboot sonrası devam | `BOOT_COMPLETED` (OEM izin verirse) | Konum olayıyla sessiz yeniden başlatma (Always + kilit aç + force-quit yok) |
+| Force-quit | OEM’e göre değişir | Yeniden başlamaz — elle aç |
 
 ## Arka plan / reboot / force-quit / Recents — gerçek kısıtlar
 
 | Senaryo | Durum |
 | --- | --- |
-| Home’a dönmek (kart duruyor) | Çalışır — `significant-location-change` + `UIBackgroundModes: location` + **Her Zaman** |
-| Yeniden başlatma | Çalışabilir — Always önceden verilmiş + kilidi bir kez aç + force-quit yok |
-| Yukarı kaydırıp kapatmak | **Çalışmaz** — Apple force-quit sonrası konumla yeniden başlatmaz |
+| Home’a dönmek (kart duruyor) | Çalışır — sürekli GPS + mavi gösterge + Live Activity + **Her Zaman** |
+| Yeniden başlatma | Çalışabilir — Always + kilidi bir kez aç + force-quit yok (SLC wake) |
+| Yukarı kaydırıp kapatmak | **Çalışmaz** — Apple force-quit sonrası konumla yeniden başlatmaz (myTracks da böyle) |
 | Son kullanılanlarda gizle (Android RecentsHider) | **Yok** — iOS public API vermez; UI’yi öldürmek kaydı bozar |
 
-Üçüncü parti uygulamanın Android `BOOT_COMPLETED` dengi yok; en yakın yol
-`startMonitoringSignificantLocationChanges()` ile konum uyandırmasıdır.
-Ayarlar’daki “Arka plan / yeniden başlatma” metni bunu kullanıcıya da yazar.
+Reboot sonrası uyanma için `startMonitoringSignificantLocationChanges()` yedek
+olarak açık kalır. Ayarlar’daki “Arka plan / yeniden başlatma” metni bunu yazar.
 
 ## CI
 
@@ -74,10 +70,9 @@ Xcode açılınca:
    significant-location-change testi anlamlı değildir.
 3. Uygulamada Ayarlar → Günlük mod'u açın; sistem önce "Uygulamayı
    kullanırken", ardından "Her Zaman" izni soracak — ikisini de kabul edin.
-4. Reboot testi: cihazı yeniden başlatın, kilidi açın, birkaç dakika bekleyin
-   (uygulamayı elle açmadan). Bir sonraki ~500 m'lik hareketle yeni bir nokta
-   düşmeli. Düşmezse yukarıdaki 3 şarttan biri sağlanmamıştır — bu beklenen
-   iOS davranışıdır, hata değildir.
+4. Kayıt açıkken Home’a dönün: mavi konum göstergesi + Dynamic Island görünmeli;
+   yürüyünce mesafe artmalı. Reboot: kilidi açın; SLC ~500 m ile yeniden
+   uyanabilir. Force-quit sonrası elle açmanız gerekir.
 
 ## Android yedeğini geri yükleme
 
