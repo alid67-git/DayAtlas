@@ -5,13 +5,13 @@ struct RootTabView: View {
     var body: some View {
         TabView {
             DailyView()
-                .tabItem { Label("Günlük", systemImage: "map") }
+                .tabItem { Label(L10n.t("tab_daily"), systemImage: "map") }
             StatsView()
-                .tabItem { Label("İstatistik", systemImage: "chart.bar") }
+                .tabItem { Label(L10n.t("tab_stats"), systemImage: "chart.bar") }
             RoutesView()
-                .tabItem { Label("Rotalar", systemImage: "figure.walk") }
+                .tabItem { Label(L10n.t("tab_routes"), systemImage: "figure.walk") }
             MoreView()
-                .tabItem { Label("Diğer", systemImage: "ellipsis.circle") }
+                .tabItem { Label(L10n.t("tab_more"), systemImage: "ellipsis.circle") }
         }
         .tint(Color(red: 0.12, green: 0.44, blue: 0.36))
     }

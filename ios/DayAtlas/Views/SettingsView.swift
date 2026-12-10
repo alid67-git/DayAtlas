@@ -3,9 +3,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 
-/// Mirrors SettingsActivity.kt: daily mode toggle, interval picker,
-/// permission shortcuts, Android backup restore, and — since iOS has no
-/// BOOT_COMPLETED equivalent — an explicit explanation of reboot resume.
+/// Mirrors SettingsActivity.kt: daily mode, interval, dwell, language,
+/// folder backup, paywall toggle, permissions, Android restore.
 struct SettingsView: View {
     /// When true (More tab), hide the sheet "Kapat" button — NavigationStack pops instead.
     var embedded: Bool = false
@@ -14,11 +13,18 @@ struct SettingsView: View {
     @ObservedObject private var locationTracker = LocationTracker.shared
     @State private var dailyMode = AppPrefs.shared.dailyMode
     @State private var interval = AppPrefs.shared.intervalMinutes
+    @State private var showDwellStops = AppPrefs.shared.showDwellStops
+    @State private var language = AppPrefs.shared.appLanguage
+    @State private var backupEnabled = AppPrefs.shared.backupEnabled
+    @State private var paywallEnabled = AppPrefs.shared.paywallEnabled
     @State private var showImporter = false
+    @State private var showFolderPicker = false
     @State private var pendingCandidates: [DayRestore.Candidate] = []
     @State private var showConflictConfirm = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
+    @State private var backupMessage: String?
+    @State private var folderSummary = FolderBackup.folderSummary()
 
     private var gpxType: UTType {
         UTType(filenameExtension: "gpx") ?? .xml
@@ -37,7 +43,7 @@ struct SettingsView: View {
     private var formContent: some View {
         Form {
             Section {
-                Toggle("Günlük mod", isOn: $dailyMode)
+                Toggle(L10n.t("daily_mode"), isOn: $dailyMode)
                     .onChange(of: dailyMode) { newValue in
                         if newValue {
                             LocationTracker.shared.requestWhenInUseAuthorization()
@@ -48,7 +54,7 @@ struct SettingsView: View {
                 Text("Açıkken uygulama açılınca veya reboot sonrası ilk kilit açmada bugünün kaydı onay sormadan başlar / devam eder.")
             }
 
-            Section("Örnekleme aralığı") {
+            Section(L10n.t("interval")) {
                 Picker("Dakika", selection: $interval) {
                     Text("3 dakika").tag(3)
                     Text("4 dakika").tag(4)
@@ -63,22 +69,100 @@ struct SettingsView: View {
                     .foregroundColor(.secondary)
             }
 
-            Section("İzinler") {
-                LabeledContent("Konum izni", value: authorizationText)
-                Button("Ayarlar uygulamasını aç") {
+            Section {
+                Toggle(L10n.t("show_dwell_stops"), isOn: $showDwellStops)
+                    .onChange(of: showDwellStops) { newValue in
+                        AppPrefs.shared.showDwellStops = newValue
+                    }
+            }
+
+            Section(L10n.t("language")) {
+                Picker(L10n.t("language"), selection: $language) {
+                    ForEach(AppLocale.displayNames, id: \.tag) { item in
+                        Text(item.title).tag(item.tag)
+                    }
+                }
+                .onChange(of: language) { newValue in
+                    AppPrefs.shared.appLanguage = newValue
+                    AppLocale.apply(newValue)
+                }
+            }
+
+            Section {
+                Toggle(L10n.t("backup"), isOn: $backupEnabled)
+                    .onChange(of: backupEnabled) { newValue in
+                        if newValue && !FolderBackup.hasFolder() {
+                            showFolderPicker = true
+                            backupEnabled = false
+                            return
+                        }
+                        AppPrefs.shared.backupEnabled = newValue
+                        if newValue {
+                            FolderBackup.maybeRunDaily()
+                        }
+                    }
+                if let folderSummary {
+                    Text(folderSummary).font(.footnote).foregroundColor(.secondary)
+                }
+                Button(L10n.t("backup_choose")) { showFolderPicker = true }
+                Button(L10n.t("backup_now")) {
+                    FolderBackup.runNow { result in
+                        if result.ok {
+                            backupMessage = "\(result.uploaded) dosya yedeklendi"
+                            statusIsError = false
+                        } else {
+                            backupMessage = result.message ?? "Yedekleme başarısız"
+                            statusIsError = true
+                        }
+                        self.folderSummary = FolderBackup.folderSummary()
+                    }
+                }
+                .disabled(!FolderBackup.hasFolder())
+                if FolderBackup.hasFolder() {
+                    Button(L10n.t("backup_clear"), role: .destructive) {
+                        FolderBackup.clearFolder()
+                        backupEnabled = false
+                        folderSummary = nil
+                        backupMessage = nil
+                    }
+                }
+                if let backupMessage {
+                    Text(backupMessage)
+                        .font(.footnote)
+                        .foregroundColor(statusIsError ? .red : .secondary)
+                }
+            } header: {
+                Text(L10n.t("backup"))
+            } footer: {
+                Text("Seçilen klasöre (Files / iCloud Drive) gün GPX dosyaları bir kez kopyalanır — Android Drive klasör yedeğiyle aynı fikir.")
+            }
+
+            Section(L10n.t("paywall")) {
+                Toggle(L10n.t("enable_paywall"), isOn: $paywallEnabled)
+                    .onChange(of: paywallEnabled) { newValue in
+                        AppPrefs.shared.paywallEnabled = newValue
+                    }
+                NavigationLink(L10n.t("paywall")) {
+                    PaywallView()
+                }
+            }
+
+            Section(L10n.t("permissions")) {
+                LabeledContent(L10n.t("location_permission"), value: authorizationText)
+                Button(L10n.t("open_settings")) {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         UIApplication.shared.open(url)
                     }
                 }
                 if locationTracker.authorizationStatus == .authorizedWhenInUse {
-                    Button("\"Her Zaman\" izni iste") {
+                    Button(L10n.t("request_always")) {
                         LocationTracker.shared.requestAlwaysAuthorizationIfNeeded()
                     }
                 }
             }
 
             Section {
-                Button("JSON veya GPX seç…") {
+                Button(L10n.t("select_json_gpx")) {
                     showImporter = true
                 }
                 if let statusMessage {
@@ -87,7 +171,7 @@ struct SettingsView: View {
                         .foregroundColor(statusIsError ? .red : .secondary)
                 }
             } header: {
-                Text("Android / yedek geri yükle")
+                Text(L10n.t("android_restore"))
             } footer: {
                 Text("Android Drive yedeğindeki yyyy-MM-dd.gpx veya .json dosyalarını seç. Aynı gün telefonda varsa üzerine yazılır.")
             }
@@ -109,11 +193,11 @@ struct SettingsView: View {
                     .foregroundColor(.secondary)
             }
         }
-        .navigationTitle("Ayarlar")
+        .navigationTitle(L10n.t("settings"))
         .toolbar {
             if !embedded {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Kapat") { dismiss() }
+                    Button(L10n.t("close")) { dismiss() }
                 }
             }
         }
@@ -123,6 +207,13 @@ struct SettingsView: View {
             allowsMultipleSelection: true
         ) { result in
             handleImport(result)
+        }
+        .fileImporter(
+            isPresented: $showFolderPicker,
+            allowedContentTypes: [.folder],
+            allowsMultipleSelection: false
+        ) { result in
+            handleFolderPick(result)
         }
         .alert("Mevcut günlerin üzerine yazılsın mı?", isPresented: $showConflictConfirm) {
             Button("İptal", role: .cancel) {
@@ -148,6 +239,33 @@ struct SettingsView: View {
         case .restricted: return "Kısıtlı"
         case .notDetermined: return "Sorulmadı"
         @unknown default: return "Bilinmiyor"
+        }
+    }
+
+    private func handleFolderPick(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            backupMessage = error.localizedDescription
+            statusIsError = true
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            do {
+                try FolderBackup.takeFolder(url)
+                folderSummary = FolderBackup.folderSummary()
+                backupEnabled = true
+                AppPrefs.shared.backupEnabled = true
+                backupMessage = "Klasör seçildi"
+                statusIsError = false
+                FolderBackup.runNow { r in
+                    backupMessage = r.ok
+                        ? "\(r.uploaded) dosya yedeklendi"
+                        : (r.message ?? "Yedekleme başarısız")
+                    statusIsError = !r.ok
+                }
+            } catch {
+                backupMessage = error.localizedDescription
+                statusIsError = true
+            }
         }
     }
 

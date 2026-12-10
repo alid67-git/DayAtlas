@@ -59,5 +59,11 @@
 	<string>DayAtlas, uygulama açıkken seyrek bir konum noktası almak için konumunuzu kullanır.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Günlük mod açıkken DayAtlas, telefon kilitliyken veya uygulama arka plandayken de seyrek konum noktası alabilmek için "Her Zaman" izni ister. Sürekli takip yapılmaz.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>DayAtlas, güne veya durağa fotoğraf eklemek için kamerayı kullanır.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>DayAtlas, güne veya durağa fotoğraf eklemek için galerinize erişir.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>DayAtlas, seçtiğiniz fotoğrafları güne kaydetmek için galeri erişimi ister.</string>
 </dict>
 </plist>
