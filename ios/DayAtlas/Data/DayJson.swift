@@ -4,28 +4,48 @@ enum DayJsonError: Error {
     case invalid
 }
 
-/// JSON/GPX shape matches app/src/main/java/com/dayatlas/app/data/DayJson.kt
-/// exactly (same keys, same file layout under files/days/) so a day recorded
-/// on one platform reads the same way on the other.
+/// JSON/GPX shape matches Android DayJson.kt (same keys under files/days/).
 enum DayJson {
     static func toJson(_ record: DayRecord) -> String {
         var pointsArr: [[String: Any]] = []
         pointsArr.reserveCapacity(record.points.count)
         for p in record.points {
-            var o: [String: Any] = ["t": p.timeMillis, "lat": p.lat, "lon": p.lon]
+            var o: [String: Any] = [
+                "t": p.timeMillis,
+                "lat": p.lat,
+                "lon": p.lon,
+            ]
             if let acc = p.acc {
                 o["acc"] = acc
             }
+            if p.lastTimeMillis != p.timeMillis {
+                o["lastTimeMillis"] = p.lastTimeMillis
+            }
             pointsArr.append(o)
         }
-        let root: [String: Any] = [
+        var root: [String: Any] = [
             "version": 1,
             "date": record.date,
             "title": record.title,
             "distanceMeters": record.distanceMeters,
             "points": pointsArr,
+            "gpsCheckCount": record.gpsCheckCount,
+            "photos": record.photos,
         ]
-        guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted]),
+        if let note = record.note, !note.isEmpty {
+            root["note"] = note
+        }
+        if !record.dwellNotes.isEmpty {
+            var map: [String: String] = [:]
+            for (k, v) in record.dwellNotes { map[String(k)] = v }
+            root["dwellNotes"] = map
+        }
+        if !record.dwellPhotos.isEmpty {
+            var map: [String: String] = [:]
+            for (k, v) in record.dwellPhotos { map[String(k)] = v }
+            root["dwellPhotos"] = map
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys]),
               let text = String(data: data, encoding: .utf8) else {
             return "{}"
         }
@@ -40,20 +60,35 @@ enum DayJson {
         let title = (root["title"] as? String) ?? date
         let pointsArr = (root["points"] as? [[String: Any]]) ?? []
         let points: [TrackPoint] = pointsArr.compactMap { o in
-            guard let t = (o["t"] as? NSNumber)?.int64Value,
-                  let lat = (o["lat"] as? NSNumber)?.doubleValue,
-                  let lon = (o["lon"] as? NSNumber)?.doubleValue else {
+            guard let t = int64(o["t"]),
+                  let lat = double(o["lat"]),
+                  let lon = double(o["lon"]) else {
                 return nil
             }
-            let acc = (o["acc"] as? NSNumber)?.doubleValue
-            return TrackPoint(timeMillis: t, lat: lat, lon: lon, acc: acc)
+            let acc = double(o["acc"])
+            let last = int64(o["lastTimeMillis"])
+            return TrackPoint(timeMillis: t, lat: lat, lon: lon, acc: acc, lastTimeMillis: last)
         }
-        let distance = (root["distanceMeters"] as? NSNumber)?.doubleValue ?? Geo.pathLengthMeters(points)
-        return DayRecord(date: date, title: title, points: points, distanceMeters: distance)
+        let distance = double(root["distanceMeters"]) ?? Geo.pathLengthMeters(points)
+        let note = (root["note"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let photos = (root["photos"] as? [String]) ?? []
+        let gpsCheck = int(root["gpsCheckCount"]) ?? points.count
+        let dwellNotes = stringKeyedLongMap(root["dwellNotes"])
+        let dwellPhotos = stringKeyedLongMap(root["dwellPhotos"])
+        return DayRecord(
+            date: date,
+            title: title,
+            points: points,
+            distanceMeters: distance,
+            note: (note?.isEmpty == false) ? note : nil,
+            photos: photos,
+            gpsCheckCount: gpsCheck,
+            dwellNotes: dwellNotes,
+            dwellPhotos: dwellPhotos,
+        )
     }
 
     /// Parses a DayAtlas (or compatible) GPX track back into a day record.
-    /// [dateIso] usually comes from the backup file name (`yyyy-MM-dd.gpx`).
     static func fromGpx(dateIso: String, raw: String) -> DayRecord? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.range(of: "<gpx", options: [.caseInsensitive, .diacriticInsensitive]) != nil else {
@@ -68,6 +103,11 @@ enum DayJson {
             title: (title?.isEmpty == false) ? title! : dateIso,
             points: sorted,
             distanceMeters: Geo.pathLengthMeters(sorted),
+            note: nil,
+            photos: [],
+            gpsCheckCount: sorted.count,
+            dwellNotes: [:],
+            dwellPhotos: [:],
         )
     }
 
@@ -102,40 +142,59 @@ enum DayJson {
             }
             try FileManager.default.moveItem(at: tmp, to: url)
         } catch {
-            try? content.write(to: url, atomically: true, encoding: .utf8)
             try? FileManager.default.removeItem(at: tmp)
         }
     }
 
     private static func escapeXml(_ value: String) -> String {
-        value.replacingOccurrences(of: "&", with: "&amp;")
+        value
+            .replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
             .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "'", with: "&apos;")
+    }
+
+    private static func double(_ any: Any?) -> Double? {
+        (any as? NSNumber)?.doubleValue
+    }
+
+    private static func int(_ any: Any?) -> Int? {
+        (any as? NSNumber)?.intValue
+    }
+
+    private static func int64(_ any: Any?) -> Int64? {
+        (any as? NSNumber)?.int64Value
+    }
+
+    private static func stringKeyedLongMap(_ any: Any?) -> [Int64: String] {
+        guard let dict = any as? [String: String] else { return [:] }
+        var out: [Int64: String] = [:]
+        for (k, v) in dict {
+            if let key = Int64(k) { out[key] = v }
+        }
+        return out
     }
 }
 
-/// Minimal GPX 1.1 reader for DayAtlas exports (`trk` / `trkpt` / `time` / `hdop`).
+// MARK: - GPX parser (kept from prior iOS port)
+
 private final class GpxTrackParser: NSObject, XMLParserDelegate {
     private(set) var points: [TrackPoint] = []
     private(set) var trackName: String?
-    private var inTrk = false
+    private var currentLat: Double?
+    private var currentLon: Double?
+    private var currentTime: String?
+    private var currentHdop: String?
+    private var currentElement = ""
     private var inTrkpt = false
     private var inName = false
-    private var inTime = false
-    private var inHdop = false
-    private var pendingLat: Double?
-    private var pendingLon: Double?
-    private var pendingTime: String?
-    private var pendingHdop: String?
-    private var textBuffer = ""
-    private var ok = true
 
     func parse(_ raw: String) -> Bool {
         guard let data = raw.data(using: .utf8) else { return false }
         let parser = XMLParser(data: data)
         parser.delegate = self
-        return parser.parse() && ok
+        return parser.parse()
     }
 
     func parser(
@@ -143,33 +202,28 @@ private final class GpxTrackParser: NSObject, XMLParserDelegate {
         didStartElement elementName: String,
         namespaceURI: String?,
         qualifiedName qName: String?,
-        attributes attributeDict: [String: String] = [:]
+        attributes attributeDict: [String: String] = [:],
     ) {
-        let name = elementName.lowercased()
-        textBuffer = ""
-        switch name {
-        case "trk":
-            inTrk = true
-        case "trkpt":
+        currentElement = elementName.lowercased()
+        if currentElement == "trkpt" {
             inTrkpt = true
-            pendingLat = Double(attributeDict["lat"] ?? "")
-            pendingLon = Double(attributeDict["lon"] ?? "")
-            pendingTime = nil
-            pendingHdop = nil
-        case "name":
-            if inTrk && !inTrkpt { inName = true }
-        case "time":
-            if inTrkpt { inTime = true }
-        case "hdop":
-            if inTrkpt { inHdop = true }
-        default:
-            break
+            currentLat = Double(attributeDict["lat"] ?? "")
+            currentLon = Double(attributeDict["lon"] ?? "")
+            currentTime = nil
+            currentHdop = nil
+        } else if currentElement == "name" {
+            inName = true
         }
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
-        if inName || inTime || inHdop {
-            textBuffer += string
+        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if inTrkpt {
+            if currentElement == "time" { currentTime = (currentTime ?? "") + trimmed }
+            if currentElement == "hdop" { currentHdop = (currentHdop ?? "") + trimmed }
+        } else if inName {
+            trackName = (trackName ?? "") + trimmed
         }
     }
 
@@ -177,62 +231,29 @@ private final class GpxTrackParser: NSObject, XMLParserDelegate {
         _ parser: XMLParser,
         didEndElement elementName: String,
         namespaceURI: String?,
-        qualifiedName qName: String?
+        qualifiedName qName: String?,
     ) {
         let name = elementName.lowercased()
-        switch name {
-        case "name":
-            if inName {
-                let value = textBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trackName == nil, !value.isEmpty { trackName = value }
-                inName = false
+        if name == "trkpt" {
+            defer {
+                inTrkpt = false
+                currentLat = nil
+                currentLon = nil
+                currentTime = nil
+                currentHdop = nil
             }
-        case "time":
-            if inTime {
-                pendingTime = textBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
-                inTime = false
+            guard let lat = currentLat, let lon = currentLon else { return }
+            let millis: Int64
+            if let time = currentTime, let date = ISO8601DateFormatter().date(from: time) {
+                millis = Int64(date.timeIntervalSince1970 * 1000)
+            } else {
+                millis = Int64(points.count)
             }
-        case "hdop":
-            if inHdop {
-                pendingHdop = textBuffer.trimmingCharacters(in: .whitespacesAndNewlines)
-                inHdop = false
-            }
-        case "trkpt":
-            if let lat = pendingLat, let lon = pendingLon,
-               let timeText = pendingTime,
-               let millis = Self.parseGpxTimeMillis(timeText) {
-                let acc = pendingHdop.flatMap(Double.init)
-                points.append(TrackPoint(timeMillis: millis, lat: lat, lon: lon, acc: acc))
-            }
-            inTrkpt = false
-        case "trk":
-            inTrk = false
-        default:
-            break
+            let acc = currentHdop.flatMap(Double.init)
+            points.append(TrackPoint(timeMillis: millis, lat: lat, lon: lon, acc: acc))
+        } else if name == "name" {
+            inName = false
         }
-        textBuffer = ""
-    }
-
-    func parser(_ parser: XMLParser, parseErrorOccurred parseError: Error) {
-        ok = false
-    }
-
-    private static let isoFrac: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return f
-    }()
-
-    private static let isoBasic: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = [.withInternetDateTime]
-        return f
-    }()
-
-    private static func parseGpxTimeMillis(_ text: String) -> Int64? {
-        if let d = isoFrac.date(from: text) ?? isoBasic.date(from: text) {
-            return Int64((d.timeIntervalSince1970 * 1000.0).rounded())
-        }
-        return nil
+        currentElement = ""
     }
 }
