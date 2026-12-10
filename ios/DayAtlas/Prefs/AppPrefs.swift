@@ -27,8 +27,12 @@ final class AppPrefs {
         static let promoExpires = "promo_unlock_expires_at_millis"
     }
 
+    /// Default on (Android AppPrefs.dailyMode) — first install starts daily recording.
     var dailyMode: Bool {
-        get { defaults.bool(forKey: Keys.dailyMode) }
+        get {
+            if defaults.object(forKey: Keys.dailyMode) == nil { return true }
+            return defaults.bool(forKey: Keys.dailyMode)
+        }
         set { defaults.set(newValue, forKey: Keys.dailyMode) }
     }
 

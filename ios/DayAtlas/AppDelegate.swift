@@ -5,11 +5,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil,
     ) -> Bool {
-        // Touch LocationTracker.shared before anything else so its
-        // CLLocationManager (and delegate) exists before any queued
-        // location event is delivered this launch.
+        // Ensure CLLocationManager exists before any queued location event.
         _ = LocationTracker.shared
-        TrackingController.onAppLaunch()
+        let fromLocation = launchOptions?[.location] != nil
+        TrackingController.onAppLaunch(launchedFromLocation: fromLocation)
         return true
     }
 }

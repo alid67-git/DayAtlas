@@ -6,24 +6,20 @@ extension Notification.Name {
     static let dayAtlasPointSaved = Notification.Name("com.dayatlas.app.POINT_SAVED")
 }
 
-/// The iOS analog of SampleScheduler.kt + SampleService.kt, but built on
-/// CLLocationManager's significant-location-change monitoring instead of
-/// AlarmManager — that's the one mechanism Apple lets a backgrounded or
-/// killed-and-relaunched app use to keep receiving location events, including
-/// right after a reboot. It is distance-triggered (~500 m of movement), not
-/// timer-triggered, so it does not reproduce Android's fixed 3/4/5-minute
-/// cadence in the background. While the app is in the foreground we layer a
-/// plain Timer on top with `requestLocation()` to approximate that cadence,
-/// since a foreground timer is not something Apple restricts.
+/// iOS analog of SampleScheduler + SampleService, via significant-location-change.
 ///
-/// Hard iOS constraints this can't get around (see also ios/README.md):
-/// - Needs "Always" location authorization granted *before* the event that
-///   should wake the app (a reboot, or the app being force-quit).
-/// - After a reboot, no location event is delivered until the user unlocks
-///   the device once (NSFileProtectionComplete blocks background code until
-///   first unlock).
-/// - If the user swipes the app away from the app switcher, iOS will not
-///   relaunch it for location events again until it is opened by hand.
+/// What works:
+/// - App backgrounded (Home / switcher card still visible): SLC continues with
+///   "Always" permission (~500 m movement).
+/// - After reboot: iOS may relaunch us for SLC if Always was granted and the
+///   user unlocks once — see `TrackingController.onAppLaunch`.
+///
+/// What Apple does not allow (cannot be coded around):
+/// - Force-quit (swipe up in app switcher): iOS will not relaunch for location
+///   until the user opens DayAtlas again by hand.
+/// - Hiding from the app switcher: no public API (Android RecentsHider has no
+///   iOS equivalent). Finishing the UI on suspend would look like a crash and
+///   can interfere with background delivery.
 final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = LocationTracker()
 
@@ -37,6 +33,13 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.distanceFilter = kCLDistanceFilterNone
+        manager.pausesLocationUpdatesAutomatically = false
+        manager.activityType = .other
+        // Required for background delivery with UIBackgroundModes=location.
+        manager.allowsBackgroundLocationUpdates = true
+        // Blue status-bar pill while Always + monitoring (App Store expectation).
+        manager.showsBackgroundLocationIndicator = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(appDidBecomeActive),
             name: UIApplication.didBecomeActiveNotification, object: nil,
@@ -66,12 +69,17 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         }
     }
 
+    var hasAlwaysPermission: Bool {
+        manager.authorizationStatus == .authorizedAlways
+    }
+
     /// Re-arms significant-location-change monitoring. Must be called again
     /// on every fresh process launch (including a location-triggered
-    /// relaunch after reboot) — a CLLocationManager's monitoring state does
-    /// not survive the previous process exiting.
+    /// relaunch after reboot) — monitoring state does not survive process exit.
     func resume() {
         guard AppPrefs.shared.trackingEnabled, hasAnyLocationPermission else { return }
+        manager.allowsBackgroundLocationUpdates = true
+        manager.showsBackgroundLocationIndicator = hasAlwaysPermission
         manager.startMonitoringSignificantLocationChanges()
         if UIApplication.shared.applicationState == .active {
             startForegroundTimer()
@@ -83,8 +91,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         stopForegroundTimer()
     }
 
-    /// One-shot sample; only meaningful (and only ever called) while the app
-    /// is in the foreground.
+    /// One-shot sample; meaningful in foreground (and during short BG tasks).
     func sampleNow() {
         guard hasAnyLocationPermission else { return }
         manager.requestLocation()
@@ -92,12 +99,13 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     @objc private func appDidBecomeActive() {
         guard AppPrefs.shared.trackingEnabled else { return }
-        startForegroundTimer()
+        resume()
         sampleNow()
     }
 
     @objc private func appWillResignActive() {
         stopForegroundTimer()
+        // Keep SLC armed; do not call pause() here.
     }
 
     private func startForegroundTimer() {
@@ -117,18 +125,16 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         authorizationStatus = manager.authorizationStatus
-        requestAlwaysAuthorizationIfNeeded()
-        if hasAnyLocationPermission {
+        if AppPrefs.shared.dailyMode || AppPrefs.shared.trackingEnabled {
+            requestAlwaysAuthorizationIfNeeded()
+        }
+        if hasAnyLocationPermission, AppPrefs.shared.trackingEnabled {
             resume()
         }
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last else { return }
-        // A significant-location-change (or relaunch) delivery can arrive
-        // with the app about to be suspended again within seconds; wrap the
-        // synchronous file write in a background task so it isn't cut off
-        // mid-write.
         let taskId = UIApplication.shared.beginBackgroundTask(withName: "DayAtlas.save")
         DayStore.shared.append(location: location)
         NotificationCenter.default.post(name: .dayAtlasPointSaved, object: nil)
@@ -138,6 +144,6 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // Best-effort, silent — matches LocationSampler.kt's timeout-to-nil handling.
+        // Best-effort, silent — matches LocationSampler.kt timeout-to-nil.
     }
 }
