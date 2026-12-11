@@ -218,14 +218,16 @@ workflows:
           echo "IPA=$IPA ($(wc -c < "$IPA") bytes)"
 
           TOKEN="${GH_PAT:-${GITHUB_TOKEN:-${CM_GITHUB_ACCESS_TOKEN:-}}}"
-          if [ -z "$TOKEN" ]; then
-            echo "ERROR: GH_PAT / GITHUB_TOKEN yok."
-            echo "Codemagic → Environment variables → code-signing grubuna"
-            echo "GH_PAT ekleyin (GitHub classic token, public_repo scope)."
-            exit 1
+          TOKEN_OK=0
+          if [ -n "$TOKEN" ] && GH_TOKEN="$TOKEN" gh api user >/dev/null 2>&1; then
+            TOKEN_OK=1
+            export GITHUB_TOKEN="$TOKEN"
+            export GH_TOKEN="$TOKEN"
+          else
+            echo "GitHub token missing or rejected (HTTP 401). Skipping release upload."
+            echo "Pages publish will use the checkout credentials."
+            unset GITHUB_TOKEN GH_TOKEN || true
           fi
-          export GITHUB_TOKEN="$TOKEN"
-          export GH_TOKEN="$TOKEN"
 
           # Prefer version from the built IPA (archive path varies).
           VERSION=$(python3 -c 'import plistlib,zipfile,pathlib; z=zipfile.ZipFile(next(pathlib.Path("ios/build/ios/ipa").glob("*.ipa"))); n=next(x for x in z.namelist() if x.endswith(".app/Info.plist")); print(plistlib.loads(z.read(n)).get("CFBundleShortVersionString") or "0.0.0")')
@@ -239,21 +241,29 @@ workflows:
           cp scripts/publish_adhoc.py /tmp/publish_adhoc.py
           python3 /tmp/publish_adhoc.py manifest "$OUT" "$BUNDLE_ID" "$VERSION" "$BUILD"
 
-          if gh release view "$TAG" --repo alid67-git/DayAtlas >/dev/null 2>&1; then
-            gh release delete "$TAG" --repo alid67-git/DayAtlas --yes --cleanup-tag || true
+          if [ "$TOKEN_OK" = 1 ]; then
+            if gh release view "$TAG" --repo alid67-git/DayAtlas >/dev/null 2>&1; then
+              gh release delete "$TAG" --repo alid67-git/DayAtlas --yes --cleanup-tag || true
+            fi
+            if ! gh release create "$TAG" \
+              --repo alid67-git/DayAtlas \
+              --title "DayAtlas iOS Ad Hoc (latest)" \
+              --notes "Ad Hoc IPA for registered devices. Open ${INSTALL_PAGE} on iPhone Safari to install." \
+              "$OUT/DayAtlas.ipa" \
+              "$OUT/manifest.plist" \
+              "$OUT/INSTALL.txt"; then
+              echo "Release upload failed; continuing with GitHub Pages."
+            fi
           fi
-          gh release create "$TAG" \
-            --repo alid67-git/DayAtlas \
-            --title "DayAtlas iOS Ad Hoc (latest)" \
-            --notes "Ad Hoc IPA for registered devices. Open ${INSTALL_PAGE} on iPhone Safari to install." \
-            "$OUT/DayAtlas.ipa" \
-            "$OUT/manifest.plist" \
-            "$OUT/INSTALL.txt"
 
           # Commit IPA into adhoc/ so GitHub Pages serves the new build (Release
           # alone is not enough — install page points at github.io/adhoc/).
           git config user.email "codemagic-bot@dayatlas.app"
           git config user.name "Codemagic Ad Hoc"
+          # A rejected GH_PAT must not override the checkout credentials.
+          if [ "$TOKEN_OK" != 1 ]; then
+            unset GITHUB_TOKEN GH_TOKEN || true
+          fi
           git fetch origin main
           git checkout -B adhoc-pages-publish origin/main
           mkdir -p adhoc
@@ -269,7 +279,14 @@ workflows:
             echo "No Pages asset changes to commit"
           else
             git commit -m "chore(ios): publish Ad Hoc ${VERSION} (${BUILD}) to GitHub Pages"
-            git push origin HEAD:main
+            if [ "$TOKEN_OK" = 1 ]; then
+              git push "https://x-access-token:${TOKEN}@github.com/alid67-git/DayAtlas.git" HEAD:main
+            elif ! git push origin HEAD:main; then
+              echo "ERROR: GitHub Pages'e yazılamadı."
+              echo "Codemagic → Environment variables → code-signing içindeki GH_PAT 401 veriyor."
+              echo "Yeni bir GitHub token kaydedin (repo veya public_repo) ve derlemeyi tekrarlayın."
+              exit 1
+            fi
           fi
 
           echo "=========================================="
