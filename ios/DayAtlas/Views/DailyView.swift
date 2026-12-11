@@ -125,6 +125,12 @@ struct DailyView: View {
                     Text(statusText)
                         .font(.caption)
                         .foregroundColor(recording && isToday ? .green : .secondary)
+                    if isToday, !locationTracker.statusHint.isEmpty {
+                        Text(locationTracker.statusHint)
+                            .font(.caption2)
+                            .foregroundColor(.orange)
+                            .multilineTextAlignment(.center)
+                    }
                 }
                 Spacer()
                 Button { shiftDay(1) } label: {
@@ -303,7 +309,8 @@ struct DailyView: View {
 
     private var lastPointText: String {
         guard let last = record.points.last else { return "—" }
-        let date = Date(timeIntervalSince1970: Double(last.timeMillis) / 1000.0)
+        let millis = max(last.timeMillis, last.lastTimeMillis)
+        let date = Date(timeIntervalSince1970: Double(millis) / 1000.0)
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"
         return formatter.string(from: date)

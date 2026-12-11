@@ -1,5 +1,12 @@
 # Changelog
 
+## iOS 0.5.4 — 2026-12-11
+
+- **iPhone konum kaydı:** Uygulama açıkken durunca da konum gelmeye devam eder.
+  65 m’ye inmeyen GPS denemesi en iyi Wi‑Fi / hücresel konumu kaydeder.
+  Dünden kalan önbellek konumu bugünün ilk noktası olarak yazılmaz.
+  İzin veya Tam Konum kapalıysa günlük ekranda nedeni görünür.
+
 ## 1.1.45 — 2026-12-03
 
 - **GPX / yedek yükleme göstergesi:** Tarama ve yazma sırasında kapanmayan

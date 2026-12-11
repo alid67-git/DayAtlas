@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 @testable import DayAtlas
 
@@ -276,5 +277,43 @@ final class StationaryBackoffTests: XCTestCase {
             )
         }
         XCTAssertEqual(state.effectiveIntervalSeconds, 20)
+    }
+}
+
+final class LocationFixPolicyTests: XCTestCase {
+    func testFreshFixIsAccepted() {
+        let now = Date()
+        let location = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 41.0, longitude: 29.0),
+            altitude: 0,
+            horizontalAccuracy: 12,
+            verticalAccuracy: 8,
+            timestamp: now.addingTimeInterval(-30),
+        )
+        XCTAssertTrue(LocationFixPolicy.isFresh(location, now: now))
+        XCTAssertTrue(LocationFixPolicy.isUsable(location))
+    }
+
+    func testYesterdayCachedFixIsRejected() {
+        let now = Date()
+        let location = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 41.0, longitude: 29.0),
+            altitude: 0,
+            horizontalAccuracy: 25,
+            verticalAccuracy: 8,
+            timestamp: now.addingTimeInterval(-8 * 60 * 60),
+        )
+        XCTAssertFalse(LocationFixPolicy.isFresh(location, now: now))
+    }
+
+    func testNegativeAccuracyIsRejected() {
+        let location = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 41.0, longitude: 29.0),
+            altitude: 0,
+            horizontalAccuracy: -1,
+            verticalAccuracy: -1,
+            timestamp: Date(),
+        )
+        XCTAssertFalse(LocationFixPolicy.isUsable(location))
     }
 }
