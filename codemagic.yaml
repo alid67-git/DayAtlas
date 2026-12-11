@@ -231,90 +231,13 @@ workflows:
           VERSION=$(python3 -c 'import plistlib,zipfile,pathlib; z=zipfile.ZipFile(next(pathlib.Path("ios/build/ios/ipa").glob("*.ipa"))); n=next(x for x in z.namelist() if x.endswith(".app/Info.plist")); print(plistlib.loads(z.read(n)).get("CFBundleShortVersionString") or "0.0.0")')
           BUILD=$(python3 -c 'import plistlib,zipfile,pathlib; z=zipfile.ZipFile(next(pathlib.Path("ios/build/ios/ipa").glob("*.ipa"))); n=next(x for x in z.namelist() if x.endswith(".app/Info.plist")); print(plistlib.loads(z.read(n)).get("CFBundleVersion") or "1")')
           TAG=ios-adhoc-latest
-          # Host IPA+manifest via raw.githack after CI commits them, but the
-          # release assets remain the source of truth for downloads.
-          # Install page uses Pages after merge; branch CDN works immediately.
-          # Pages serves repo files; Release alone is not enough — Safari was
-          # still installing the committed 0.4.1 IPA / cached jsDelivr pin.
-          CACHE_BUST="${VERSION}-${BUILD}"
-          IPA_URL="https://alid67-git.github.io/DayAtlas/adhoc/DayAtlas.ipa?v=${CACHE_BUST}"
-          MANIFEST_URL="https://alid67-git.github.io/DayAtlas/adhoc/manifest.plist?v=${CACHE_BUST}"
-          INSTALL_PAGE="https://alid67-git.github.io/DayAtlas/install-adhoc.html"
-          export MANIFEST_URL
+          # Versioned Pages URLs avoid Safari serving the previous IPA.
+          INSTALL_PAGE="https://alid67-git.github.io/DayAtlas/install-${VERSION}.html"
 
           OUT=$(mktemp -d)
           cp "$IPA" "$OUT/DayAtlas.ipa"
-
-          python3 -c '
-          import pathlib, os, urllib.parse, sys
-          out_dir, ipa_url, bundle_id, version, build, install_page = sys.argv[1:7]
-          manifest_url = os.environ["MANIFEST_URL"]
-          body = """<?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>items</key>
-            <array>
-              <dict>
-                <key>assets</key>
-                <array>
-                  <dict>
-                    <key>kind</key>
-                    <string>software-package</string>
-                    <key>url</key>
-                    <string>IPA_URL</string>
-                  </dict>
-                </array>
-                <key>metadata</key>
-                <dict>
-                  <key>bundle-identifier</key>
-                  <string>BUNDLE_ID</string>
-                  <key>bundle-version</key>
-                  <string>VERSION (BUILD)</string>
-                  <key>kind</key>
-                  <string>software</string>
-                  <key>title</key>
-                  <string>DayAtlas</string>
-                </dict>
-              </dict>
-            </array>
-          </dict>
-          </plist>
-          """
-          body = body.replace("IPA_URL", ipa_url).replace("BUNDLE_ID", bundle_id)
-          body = body.replace("VERSION", version).replace("BUILD", build)
-          lines = [(line[10:] if line.startswith("          ") else line) for line in body.splitlines()]
-          pathlib.Path(out_dir, "manifest.plist").write_text("\n".join(lines) + "\n", encoding="utf-8")
-          itms = "itms-services://?action=download-manifest&url=" + urllib.parse.quote(manifest_url, safe="")
-          pathlib.Path(out_dir, "INSTALL.txt").write_text(
-            f"DayAtlas Ad Hoc OTA\nVersion: {version} ({build})\n\n"
-            f"1) iPhone Safari: {install_page}\n"
-            f"2) Install\n"
-            f"3) Settings → General → VPN & Device Management → Trust\n\n"
-            f"Direct: {itms}\n",
-            encoding="utf-8",
-          )
-          # Refresh install button label + cache-bust query for Pages.
-          page = pathlib.Path("install-adhoc.html")
-          if page.exists():
-            html = page.read_text(encoding="utf-8")
-            import re
-            html = re.sub(
-              r'href="itms-services://[^"]+"',
-              f'href="{itms.replace("&", "&amp;")}"',
-              html,
-              count=1,
-            )
-            html = re.sub(
-              r"DayAtlas’ı Yükle(?: \([^)]*\))?",
-              f"DayAtlas’ı Yükle ({version})",
-              html,
-              count=1,
-            )
-            page.write_text(html, encoding="utf-8")
-          pathlib.Path("/tmp/DAYATLAS_ITMS_URL.txt").write_text(itms + "\n", encoding="utf-8")
-          print("ITMS:", itms)
-          ' "$OUT" "$IPA_URL" "$BUNDLE_ID" "$VERSION" "$BUILD" "$INSTALL_PAGE"
+          cp scripts/publish_adhoc.py /tmp/publish_adhoc.py
+          python3 /tmp/publish_adhoc.py manifest "$OUT" "$BUNDLE_ID" "$VERSION" "$BUILD"
 
           if gh release view "$TAG" --repo alid67-git/DayAtlas >/dev/null 2>&1; then
             gh release delete "$TAG" --repo alid67-git/DayAtlas --yes --cleanup-tag || true
@@ -336,18 +259,12 @@ workflows:
           mkdir -p adhoc
           cp "$OUT/DayAtlas.ipa" adhoc/DayAtlas.ipa
           cp "$OUT/manifest.plist" adhoc/manifest.plist
-          python3 - "$VERSION" "$MANIFEST_URL" <<'PY'
-          import pathlib, re, sys, urllib.parse
-          version, manifest_url = sys.argv[1], sys.argv[2]
-          itms = "itms-services://?action=download-manifest&url=" + urllib.parse.quote(manifest_url, safe="")
-          href = 'href="' + itms.replace("&", "&amp;") + '"'
-          page = pathlib.Path("install-adhoc.html")
-          html = page.read_text(encoding="utf-8")
-          html = re.sub(r'href="itms-services://[^"]+"', href, html, count=1)
-          html = re.sub(r"DayAtlas’ı Yükle(?: \([^)]*\))?", f"DayAtlas’ı Yükle ({version})", html, count=1)
-          page.write_text(html, encoding="utf-8")
-          PY
-          git add adhoc/DayAtlas.ipa adhoc/manifest.plist install-adhoc.html
+          cp "$OUT/DayAtlas.ipa" "adhoc/DayAtlas-${VERSION}.ipa"
+          cp "$OUT/manifest.plist" "adhoc/manifest-${VERSION}.plist"
+          python3 /tmp/publish_adhoc.py pages "$VERSION"
+          git add adhoc/DayAtlas.ipa adhoc/manifest.plist \
+            "adhoc/DayAtlas-${VERSION}.ipa" "adhoc/manifest-${VERSION}.plist" \
+            "install-${VERSION}.html" install-adhoc.html
           if git diff --cached --quiet; then
             echo "No Pages asset changes to commit"
           else
