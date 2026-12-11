@@ -217,15 +217,37 @@ workflows:
           test -n "$IPA"
           echo "IPA=$IPA ($(wc -c < "$IPA") bytes)"
 
-          TOKEN="${GH_PAT:-${GITHUB_TOKEN:-${CM_GITHUB_ACCESS_TOKEN:-}}}"
+          # Prefer an explicit write token. Codemagic checkout tokens are
+          # often read-only and cannot push install pages to main.
+          TOKEN="${GH_PAT:-}"
+          TOKEN_SOURCE="GH_PAT"
+          if [ -z "$TOKEN" ]; then
+            TOKEN="${GITHUB_TOKEN:-${CM_GITHUB_ACCESS_TOKEN:-}}"
+            TOKEN_SOURCE="GITHUB_TOKEN/CM_GITHUB_ACCESS_TOKEN"
+          fi
           TOKEN_OK=0
-          if [ -n "$TOKEN" ] && GH_TOKEN="$TOKEN" gh api user >/dev/null 2>&1; then
-            TOKEN_OK=1
-            export GITHUB_TOKEN="$TOKEN"
-            export GH_TOKEN="$TOKEN"
+          if [ -z "${GH_PAT:-}" ]; then
+            echo "GH_PAT is empty in this build (check Codemagic env group code-signing)."
           else
-            echo "GitHub token missing or rejected (HTTP 401). Skipping release upload."
-            echo "Pages publish will use the checkout credentials."
+            echo "GH_PAT is set (length ${#GH_PAT})."
+          fi
+          if [ -n "$TOKEN" ]; then
+            AUTH_ERR=$(mktemp)
+            if GH_TOKEN="$TOKEN" gh api user >"$AUTH_ERR" 2>&1; then
+              TOKEN_OK=1
+              LOGIN=$(GH_TOKEN="$TOKEN" gh api user -q .login 2>/dev/null || echo "?")
+              echo "GitHub token OK via ${TOKEN_SOURCE} as ${LOGIN}."
+              export GITHUB_TOKEN="$TOKEN"
+              export GH_TOKEN="$TOKEN"
+            else
+              echo "GitHub token from ${TOKEN_SOURCE} rejected:"
+              sed -n '1,8p' "$AUTH_ERR" || true
+              echo "Skipping release upload; Pages push needs a write-capable GH_PAT."
+              unset GITHUB_TOKEN GH_TOKEN || true
+            fi
+            rm -f "$AUTH_ERR"
+          else
+            echo "No GitHub token available. Skipping release upload."
             unset GITHUB_TOKEN GH_TOKEN || true
           fi
 
@@ -279,12 +301,24 @@ workflows:
             echo "No Pages asset changes to commit"
           else
             git commit -m "chore(ios): publish Ad Hoc ${VERSION} (${BUILD}) to GitHub Pages"
+            PUSH_OK=0
             if [ "$TOKEN_OK" = 1 ]; then
-              git push "https://x-access-token:${TOKEN}@github.com/alid67-git/DayAtlas.git" HEAD:main
-            elif ! git push origin HEAD:main; then
-              echo "ERROR: GitHub Pages'e yazılamadı."
-              echo "Codemagic → Environment variables → code-signing içindeki GH_PAT 401 veriyor."
-              echo "Yeni bir GitHub token kaydedin (repo veya public_repo) ve derlemeyi tekrarlayın."
+              if git push "https://x-access-token:${TOKEN}@github.com/alid67-git/DayAtlas.git" HEAD:main; then
+                PUSH_OK=1
+              else
+                echo "ERROR: Token authenticated but cannot push to main (need Contents: Write / public_repo)."
+              fi
+            elif git push origin HEAD:main; then
+              PUSH_OK=1
+            else
+              echo "ERROR: Checkout credentials cannot push (usually read-only)."
+            fi
+            if [ "$PUSH_OK" != 1 ]; then
+              echo "ERROR: GitHub Pages'e yazılamadı — Ad Hoc IPA hazır ama install sayfası güncellenemedi."
+              echo "Codemagic → Environment variables → code-signing:"
+              echo "  1) Variable name exactly: GH_PAT"
+              echo "  2) Classic PAT with public_repo (or Fine-grained: Contents Read+Write on DayAtlas)"
+              echo "  3) Group assigned to this app, then Start new build"
               exit 1
             fi
           fi
