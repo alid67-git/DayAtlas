@@ -57,6 +57,11 @@
 	 myTracks Diary tarzı: sürekli GPS yok. Significant-location + kısa GPS.
 	 "Her Zaman" Home / kilit / reboot sonrası devam için. Force-quit yeniden başlatmaz.
 	-->
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>DailyRoute</key>
+		<string>Günlük rotanın doğru çizilmesi için tam konum gerekir.</string>
+	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>DayAtlas, günlük rotanızı kaydetmek için konumunuzu kullanır.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

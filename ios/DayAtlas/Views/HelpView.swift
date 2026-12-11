@@ -40,7 +40,8 @@ struct HelpView: View {
         Ayarlar’dan Files/iCloud klasörü seçip otomatik yedek veya geri yükleme. JSON/GPX Android ile aynı formattadır.
 
         İzinler
-        Günlük mod için “Her Zaman” konum izni şarttır.
+        Günlük mod için “Her Zaman” konum izni ve Tam Konum şarttır.
+        Uygulama açıkken konum duruyorsa Ayarlar → DayAtlas → Konum’u kontrol edin.
         """
     }
 }
