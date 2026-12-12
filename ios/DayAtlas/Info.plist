@@ -43,9 +43,9 @@
 		<string>location</string>
 	</array>
 
-	<!-- Dynamic Island / Lock Screen Live Activity. -->
+	<!-- Live Activity / Dynamic Island disabled — status is in-app only. -->
 	<key>NSSupportsLiveActivities</key>
-	<true/>
+	<false/>
 
 	<!-- Dosyalar uygulamasında Documents/days görünür; Android yedeği buraya da konabilir. -->
 	<key>UIFileSharingEnabled</key>

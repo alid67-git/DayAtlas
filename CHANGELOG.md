@@ -1,5 +1,11 @@
 # Changelog
 
+## iOS 0.5.5 — 2026-12-12
+
+- **Görünürlük:** Dynamic Island / Live Activity ve mavi arka plan konum çubuğu
+  kapatıldı. Kayıt durumu yalnızca uygulamaya girince görünür; arka planda
+  sessiz devam eder.
+
 ## iOS 0.5.4 — 2026-12-11
 
 - **iPhone konum kaydı:** Uygulama açıkken durunca da konum gelmeye devam eder.
