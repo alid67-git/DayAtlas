@@ -219,6 +219,17 @@ workflows:
 
           # Prefer an explicit write token. Codemagic checkout tokens are
           # often read-only and cannot push install pages to main.
+          echo "==== GitHub write credentials ===="
+          for _name in GH_PAT GITHUB_TOKEN CM_GITHUB_ACCESS_TOKEN ADHOC_DEPLOY_KEY; do
+            _val="$(printenv "$_name" 2>/dev/null || true)"
+            if [ -n "$_val" ]; then
+              echo "$_name: set (length ${#_val})"
+            else
+              echo "$_name: EMPTY"
+            fi
+          done
+          echo "================================="
+
           TOKEN="${GH_PAT:-}"
           TOKEN_SOURCE="GH_PAT"
           if [ -z "$TOKEN" ]; then
@@ -226,11 +237,6 @@ workflows:
             TOKEN_SOURCE="GITHUB_TOKEN/CM_GITHUB_ACCESS_TOKEN"
           fi
           TOKEN_OK=0
-          if [ -z "${GH_PAT:-}" ]; then
-            echo "GH_PAT is empty in this build (check Codemagic env group code-signing)."
-          else
-            echo "GH_PAT is set (length ${#GH_PAT})."
-          fi
           if [ -n "$TOKEN" ]; then
             AUTH_ERR=$(mktemp)
             if GH_TOKEN="$TOKEN" gh api user >"$AUTH_ERR" 2>&1; then
@@ -249,6 +255,30 @@ workflows:
           else
             echo "No GitHub token available. Skipping release upload."
             unset GITHUB_TOKEN GH_TOKEN || true
+          fi
+
+          # Optional SSH deploy key (write) — use when PAT keeps failing.
+          DEPLOY_KEY_OK=0
+          if [ -n "${ADHOC_DEPLOY_KEY:-}" ]; then
+            mkdir -p ~/.ssh
+            printf '%s\n' "$ADHOC_DEPLOY_KEY" > ~/.ssh/adhoc_deploy
+            chmod 600 ~/.ssh/adhoc_deploy
+            printf 'Host github.com\n  IdentityFile ~/.ssh/adhoc_deploy\n  StrictHostKeyChecking accept-new\n' > ~/.ssh/config
+            if git ls-remote git@github.com:alid67-git/DayAtlas.git HEAD >/dev/null 2>&1; then
+              DEPLOY_KEY_OK=1
+              echo "ADHOC_DEPLOY_KEY OK (SSH write path available)."
+            else
+              echo "ADHOC_DEPLOY_KEY present but git@github.com rejected it."
+            fi
+          fi
+
+          if [ "$TOKEN_OK" != 1 ] && [ "$DEPLOY_KEY_OK" != 1 ]; then
+            echo "FATAL: No write credentials for GitHub Pages publish."
+            echo "Codemagic → Environment variables → group name exactly: code-signing"
+            echo "  • GH_PAT = Classic PAT with public_repo  (name must be GH_PAT)"
+            echo "  • OR ADHOC_DEPLOY_KEY = private SSH deploy key (write) for this repo"
+            echo "IPA is in Codemagic artifacts; install page was NOT updated."
+            exit 1
           fi
 
           # Prefer version from the built IPA (archive path varies).
@@ -308,17 +338,28 @@ workflows:
               else
                 echo "ERROR: Token authenticated but cannot push to main (need Contents: Write / public_repo)."
               fi
-            elif git push origin HEAD:main; then
-              PUSH_OK=1
-            else
-              echo "ERROR: Checkout credentials cannot push (usually read-only)."
+            fi
+            if [ "$PUSH_OK" != 1 ] && [ "$DEPLOY_KEY_OK" = 1 ]; then
+              if git push git@github.com:alid67-git/DayAtlas.git HEAD:main; then
+                PUSH_OK=1
+              else
+                echo "ERROR: ADHOC_DEPLOY_KEY authenticated but push to main failed."
+              fi
+            fi
+            if [ "$PUSH_OK" != 1 ]; then
+              if git push origin HEAD:main; then
+                PUSH_OK=1
+              else
+                echo "ERROR: Checkout credentials cannot push (usually read-only)."
+              fi
             fi
             if [ "$PUSH_OK" != 1 ]; then
               echo "ERROR: GitHub Pages'e yazılamadı — Ad Hoc IPA hazır ama install sayfası güncellenemedi."
-              echo "Codemagic → Environment variables → code-signing:"
+              echo "Codemagic → Environment variables → group name exactly: code-signing"
               echo "  1) Variable name exactly: GH_PAT"
               echo "  2) Classic PAT with public_repo (or Fine-grained: Contents Read+Write on DayAtlas)"
-              echo "  3) Group assigned to this app, then Start new build"
+              echo "  3) OR set ADHOC_DEPLOY_KEY to a write deploy key private PEM"
+              echo "  4) Group assigned to this app, then Start new build"
               exit 1
             fi
           fi
