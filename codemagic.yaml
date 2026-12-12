@@ -236,6 +236,14 @@ workflows:
             TOKEN="${GITHUB_TOKEN:-${CM_GITHUB_ACCESS_TOKEN:-}}"
             TOKEN_SOURCE="GITHUB_TOKEN/CM_GITHUB_ACCESS_TOKEN"
           fi
+          # Codemagic paste often adds CR/LF or wrapping quotes → Authorization header invalid.
+          if [ -n "$TOKEN" ]; then
+            RAW_LEN=${#TOKEN}
+            TOKEN="$(printf '%s' "$TOKEN" | tr -d '\r\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//")"
+            if [ ${#TOKEN} -ne "$RAW_LEN" ]; then
+              echo "Sanitized ${TOKEN_SOURCE}: length ${RAW_LEN} → ${#TOKEN} (stripped whitespace/quotes)."
+            fi
+          fi
           TOKEN_OK=0
           if [ -n "$TOKEN" ]; then
             AUTH_ERR=$(mktemp)
@@ -248,6 +256,9 @@ workflows:
             else
               echo "GitHub token from ${TOKEN_SOURCE} rejected:"
               sed -n '1,8p' "$AUTH_ERR" || true
+              if grep -qi 'invalid header field value' "$AUTH_ERR"; then
+                echo "Hint: GH_PAT has illegal characters (newline/quote). Re-paste token as one line, no quotes."
+              fi
               echo "Skipping release upload; Pages push needs a write-capable GH_PAT."
               unset GITHUB_TOKEN GH_TOKEN || true
             fi
@@ -275,7 +286,8 @@ workflows:
           if [ "$TOKEN_OK" != 1 ] && [ "$DEPLOY_KEY_OK" != 1 ]; then
             echo "FATAL: No write credentials for GitHub Pages publish."
             echo "Codemagic → Environment variables → group name exactly: code-signing"
-            echo "  • GH_PAT = Classic PAT with public_repo  (name must be GH_PAT)"
+            echo "  • GH_PAT = Classic PAT with public_repo (one line, no quotes, no spaces)"
+            echo "  • If log said 'invalid header field value': delete GH_PAT and re-paste cleanly"
             echo "  • OR ADHOC_DEPLOY_KEY = private SSH deploy key (write) for this repo"
             echo "IPA is in Codemagic artifacts; install page was NOT updated."
             exit 1
