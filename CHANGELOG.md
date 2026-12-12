@@ -1,5 +1,10 @@
 # Changelog
 
+## iOS 0.5.6 — 2026-12-12
+
+- **Atlas Hub:** `dayatlas://` URL scheme. Hub’dan tıklayınca kurulu native
+  uygulama açılır; yoksa Ad Hoc kurulum sayfasına düşer.
+
 ## iOS 0.5.5 — 2026-12-12
 
 - **Görünürlük:** Dynamic Island / Live Activity ve mavi arka plan konum çubuğu
