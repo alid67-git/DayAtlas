@@ -22,7 +22,7 @@ struct HelpView: View {
         Açıkken kayıt otomatik devam eder. Otomatik kademe (Android ile aynı ladder): durunca SLC + kısa GPS; hareket edince aralık incelir ve hafif GPS açılır; oturunca tekrar kabalaşır. Ayarlar’daki saniye taban aralıktır.
 
         Arka plan / reboot / kapatma
-        • Home’a dönmek: SLC ile devam (“Her Zaman” gerekir); Dynamic Island durumu güncellenir.
+        • Home’a dönmek: SLC ile devam (“Her Zaman” gerekir). Durum yalnızca uygulamadayken görünür (Island / mavi çubuk yok).
         • Yeniden başlatma: kilidi bir kez açın; günlük mod açıksa iOS uygulamayı konum olayıyla yeniden başlatabilir.
         • Yukarı kaydırarak kapatmak: Apple yeniden başlatmaz — elle açın (myTracks ile aynı).
         • Son kullanılanlarda gizleme: yalnızca Android’de var; iOS’ta mümkün değil.

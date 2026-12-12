@@ -208,7 +208,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         manager.distanceFilter = foregroundSession ? kCLDistanceFilterNone : 40
         manager.pausesLocationUpdatesAutomatically = !foregroundSession
         manager.activityType = foregroundSession ? .other : .automotiveNavigation
-        manager.showsBackgroundLocationIndicator = true
+        // Do not show the blue system location bar while tracking in background.
+        manager.showsBackgroundLocationIndicator = false
         startUpdates()
     }
 
@@ -273,7 +274,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         bestBurstLocation = nil
         let generation = accuracyBurstGeneration
         manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        manager.showsBackgroundLocationIndicator = true
+        manager.showsBackgroundLocationIndicator = false
         startUpdates()
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
             guard let self, self.accuracyBurstGeneration == generation else { return }
