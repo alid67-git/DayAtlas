@@ -11,7 +11,7 @@
           <key>kind</key>
           <string>software-package</string>
           <key>url</key>
-          <string>https://alid67-git.github.io/DayAtlas/adhoc/DayAtlas-0.5.3.ipa</string>
+          <string>https://alid67-git.github.io/DayAtlas/adhoc/DayAtlas-0.5.4.ipa</string>
         </dict>
       </array>
       <key>metadata</key>
@@ -19,11 +19,11 @@
         <key>bundle-identifier</key>
         <string>com.dayatlas.app</string>
         <key>bundle-version</key>
-        <string>0.5.3</string>
+        <string>0.5.4</string>
         <key>kind</key>
         <string>software</string>
         <key>title</key>
-        <string>DayAtlas 0.5.3</string>
+        <string>DayAtlas 0.5.4</string>
       </dict>
     </dict>
   </array>
