@@ -6,6 +6,16 @@ workflows:
     name: iOS TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 60
+    # main'e her push'ta TestFlight iç teste gider. Ad Hoc ayrı workflow,
+    # elle başlatılır. Webhook yoksa Codemagic bu bloğu görmez; ilk sefer
+    # Apps → Webhooks → Create webhook, sonra Start new build → iOS TestFlight.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+      cancel_previous_builds: true
     integrations:
       app_store_connect: Codemagic
     environment:
@@ -53,7 +63,10 @@ workflows:
       - name: Set up code signing on Xcode project
         script: |
           cd ios
-          xcode-project use-profiles
+          # Internal TestFlight only: no external beta review, no invite mail.
+          # The App Store Connect account sees the build in the TestFlight app.
+          xcode-project use-profiles \
+            --custom-export-options='{"testFlightInternalTestingOnly": true}'
 
       - name: Build App Store IPA
         script: |
@@ -69,8 +82,14 @@ workflows:
         auth: integration
         submit_to_testflight: true
         submit_to_app_store: false
+      email:
+        recipients:
+          - alid67@gmail.com
+        notify:
+          success: true
+          failure: true
 
-  # TestFlight beta-contract hatası / davet maili gelmiyorsa: Ad Hoc IPA.
+  # TestFlight iç test durursa yedek: Ad Hoc IPA.
   # Önkoşul: iPhone UDID Apple Developer → Devices'a ekli olmalı
   # (veya aşağıdaki REGISTER_DEVICE_UDID env var ile build sırasında eklenir).
   # Kurulum: Codemagic artifact IPA → Diawi / Apple Configurator / Finder.
