@@ -98,6 +98,7 @@ enum DayRestore {
             gpsCheckCount: max(parsed.gpsCheckCount, parsed.points.count),
             dwellNotes: parsed.dwellNotes,
             dwellPhotos: parsed.dwellPhotos,
+            relocationHold: parsed.relocationHold,
         )
         if incoming.points.isEmpty { return nil }
         return Candidate(dateIso: dateIso, incoming: incoming, current: DayStore.shared.load(dateIso))

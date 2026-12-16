@@ -12,6 +12,12 @@ data class TrackPoint(
      * Used by [DwellStops] so collapsed stays still yield a duration.
      */
     val lastTimeMillis: Long = timeMillis,
+    /**
+     * True when this pin opened a new place after repeated far fixes agreed
+     * (a flight arrival, not a one-shot GPS teleport). [JumpFilter.findJumps]
+     * and [TrackHeal] keep it instead of treating the hop as a spike.
+     */
+    val confirmedPlace: Boolean = false,
 )
 
 data class DayRecord(
@@ -44,6 +50,12 @@ data class DayRecord(
      * keyed like [dwellNotes].
      */
     val dwellPhotos: Map<Long, String> = emptyMap(),
+    /**
+     * Far fixes waiting until [RelocationConfirm.REQUIRED_FIXES] of them
+     * agree on one place. Not drawn and not counted as distance. Survives
+     * process death so a flight can still confirm after the app is relaunched.
+     */
+    val relocationHold: List<TrackPoint> = emptyList(),
 ) {
     /** Value shown as "GPS kontrol / nokta sayısı" in the UI. */
     val checkCount: Int

@@ -17,14 +17,9 @@ enum Geo {
         return earthRadiusM * c
     }
 
+    /// Same legs as Android Geo.pathLengthMeters: teleports, long gaps, and
+    /// the flight hop into a confirmed new place are not driven distance.
     static func pathLengthMeters(_ points: [TrackPoint]) -> Double {
-        guard points.count >= 2 else { return 0 }
-        var sum = 0.0
-        for i in 1..<points.count {
-            let prev = points[i - 1]
-            let cur = points[i]
-            sum += haversineMeters(prev.lat, prev.lon, cur.lat, cur.lon)
-        }
-        return sum
+        TrackMotion.pathLegs(points).reduce(0) { $0 + $1.distanceMeters }
     }
 }

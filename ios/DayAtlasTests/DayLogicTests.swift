@@ -12,12 +12,26 @@ final class GeoTests: XCTestCase {
 
     func testPathLengthSumsSegments() {
         let points = [
-            TrackPoint(timeMillis: 1, lat: 41.0, lon: 29.0, acc: nil),
-            TrackPoint(timeMillis: 2, lat: 41.0, lon: 29.001, acc: nil),
-            TrackPoint(timeMillis: 3, lat: 41.0, lon: 29.002, acc: nil),
+            TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil),
+            TrackPoint(timeMillis: 60_000, lat: 41.0, lon: 29.001, acc: nil),
+            TrackPoint(timeMillis: 120_000, lat: 41.0, lon: 29.002, acc: nil),
         ]
         let len = Geo.pathLengthMeters(points)
         XCTAssertTrue((140.0...220.0).contains(len))
+    }
+
+    func testFlightHopIsNotDrivenDistance() {
+        let kurtkoy = TrackPoint(timeMillis: 0, lat: 40.91, lon: 29.32, acc: nil)
+        let ankara = TrackPoint(
+            timeMillis: 2 * 3_600_000,
+            lat: 40.128,
+            lon: 32.995,
+            acc: nil,
+            confirmedPlace: true,
+        )
+        XCTAssertTrue(Geo.pathLengthMeters([kurtkoy, ankara]) < 1)
+        XCTAssertTrue(JumpFilter.findJumps([kurtkoy, ankara]).isEmpty)
+        XCTAssertEqual(2, TrackHeal.withoutReconnectTeleports([kurtkoy, ankara]).count)
     }
 }
 
@@ -315,5 +329,43 @@ final class LocationFixPolicyTests: XCTestCase {
             timestamp: Date(),
         )
         XCTAssertFalse(LocationFixPolicy.isUsable(location))
+    }
+}
+
+final class RelocationConfirmTests: XCTestCase {
+    private let kurtkoy = TrackPoint(timeMillis: 0, lat: 40.91, lon: 29.32, acc: nil)
+
+    private func ankara(_ index: Int) -> TrackPoint {
+        TrackPoint(
+            timeMillis: 2 * 3_600_000 + Int64(index) * 60_000,
+            lat: 40.128,
+            lon: 32.995 + Double(index) * 0.002,
+            acc: nil,
+        )
+    }
+
+    func testThirdSimilarFixCommits() {
+        var cluster: [TrackPoint] = []
+        var outcome: RelocationConfirm.Outcome?
+        for i in 0..<3 {
+            outcome = RelocationConfirm.decide(lastCommitted: kurtkoy, cluster: cluster, candidate: ankara(i))
+            if case .hold(let next) = outcome {
+                cluster = next
+            }
+        }
+        if case .commit(let committed) = outcome {
+            XCTAssertEqual(3, committed.count)
+        } else {
+            XCTFail("expected commit, got \(String(describing: outcome))")
+        }
+    }
+
+    func testSingleFarFixIsHeld() {
+        let out = RelocationConfirm.decide(lastCommitted: kurtkoy, cluster: [], candidate: ankara(0))
+        if case .hold(let cluster) = out {
+            XCTAssertEqual(1, cluster.count)
+        } else {
+            XCTFail("expected hold")
+        }
     }
 }

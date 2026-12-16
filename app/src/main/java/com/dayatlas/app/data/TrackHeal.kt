@@ -47,6 +47,7 @@ object TrackHeal {
      * Zero means keep; larger means a clearer explosion pin.
      */
     fun spikeScore(previous: TrackPoint, candidate: TrackPoint, next: TrackPoint): Double {
+        if (candidate.confirmedPlace) return 0.0
         val dPrev = Geo.haversineMeters(previous.lat, previous.lon, candidate.lat, candidate.lon)
         val dNext = Geo.haversineMeters(candidate.lat, candidate.lon, next.lat, next.lon)
         val dSkip = Geo.haversineMeters(previous.lat, previous.lon, next.lat, next.lon)
@@ -96,6 +97,7 @@ object TrackHeal {
      * sample is not dropped from the drawn path.
      */
     fun shouldDrop(previous: TrackPoint, candidate: TrackPoint): Boolean {
+        if (candidate.confirmedPlace) return false
         if (JumpFilter.isJump(previous, candidate)) return true
         val distance = Geo.haversineMeters(
             previous.lat,

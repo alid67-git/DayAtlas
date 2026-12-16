@@ -21,6 +21,9 @@ enum DayJson {
             if p.lastTimeMillis != p.timeMillis {
                 o["lastTimeMillis"] = p.lastTimeMillis
             }
+            if p.confirmedPlace {
+                o["cp"] = true
+            }
             pointsArr.append(o)
         }
         var root: [String: Any] = [
@@ -45,6 +48,9 @@ enum DayJson {
             for (k, v) in record.dwellPhotos { map[String(k)] = v }
             root["dwellPhotos"] = map
         }
+        if !record.relocationHold.isEmpty {
+            root["relocationHold"] = record.relocationHold.map { pointJson($0) }
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys]),
               let text = String(data: data, encoding: .utf8) else {
             return "{}"
@@ -58,17 +64,8 @@ enum DayJson {
             throw DayJsonError.invalid
         }
         let title = (root["title"] as? String) ?? date
-        let pointsArr = (root["points"] as? [[String: Any]]) ?? []
-        let points: [TrackPoint] = pointsArr.compactMap { o in
-            guard let t = int64(o["t"]),
-                  let lat = double(o["lat"]),
-                  let lon = double(o["lon"]) else {
-                return nil
-            }
-            let acc = double(o["acc"])
-            let last = int64(o["lastTimeMillis"])
-            return TrackPoint(timeMillis: t, lat: lat, lon: lon, acc: acc, lastTimeMillis: last)
-        }
+        let points = parsePoints(root["points"])
+        let relocationHold = parsePoints(root["relocationHold"])
         let distance = double(root["distanceMeters"]) ?? Geo.pathLengthMeters(points)
         let note = (root["note"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let photos = (root["photos"] as? [String]) ?? []
@@ -85,7 +82,48 @@ enum DayJson {
             gpsCheckCount: gpsCheck,
             dwellNotes: dwellNotes,
             dwellPhotos: dwellPhotos,
+            relocationHold: relocationHold,
         )
+    }
+
+    private static func pointJson(_ p: TrackPoint) -> [String: Any] {
+        var o: [String: Any] = [
+            "t": p.timeMillis,
+            "lat": p.lat,
+            "lon": p.lon,
+        ]
+        if let acc = p.acc {
+            o["acc"] = acc
+        }
+        if p.lastTimeMillis != p.timeMillis {
+            o["lastTimeMillis"] = p.lastTimeMillis
+        }
+        if p.confirmedPlace {
+            o["cp"] = true
+        }
+        return o
+    }
+
+    private static func parsePoints(_ raw: Any?) -> [TrackPoint] {
+        let pointsArr = (raw as? [[String: Any]]) ?? []
+        return pointsArr.compactMap { o in
+            guard let t = int64(o["t"]),
+                  let lat = double(o["lat"]),
+                  let lon = double(o["lon"]) else {
+                return nil
+            }
+            let acc = double(o["acc"])
+            let last = int64(o["lastTimeMillis"]) ?? int64(o["lt"])
+            let confirmed = (o["cp"] as? Bool) ?? ((o["cp"] as? NSNumber)?.boolValue ?? false)
+            return TrackPoint(
+                timeMillis: t,
+                lat: lat,
+                lon: lon,
+                acc: acc,
+                lastTimeMillis: last,
+                confirmedPlace: confirmed,
+            )
+        }
     }
 
     /// Parses a DayAtlas (or compatible) GPX track back into a day record.

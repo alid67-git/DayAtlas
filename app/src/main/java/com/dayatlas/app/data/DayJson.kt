@@ -41,21 +41,10 @@ object DayJson {
             }
             root.put("dwellPhotos", photos)
         }
-        val points = JSONArray()
-        record.points.forEach { p ->
-            val o = JSONObject()
-                .put("t", p.timeMillis)
-                .put("lat", p.lat)
-                .put("lon", p.lon)
-            if (p.accuracyMeters != null) {
-                o.put("acc", p.accuracyMeters.toDouble())
-            }
-            if (p.lastTimeMillis != p.timeMillis) {
-                o.put("lt", p.lastTimeMillis)
-            }
-            points.put(o)
+        if (record.relocationHold.isNotEmpty()) {
+            root.put("relocationHold", pointsJson(record.relocationHold))
         }
-        root.put("points", points)
+        root.put("points", pointsJson(record.points))
         // Compact — day files are rewritten on every GPS sample.
         return root.toString()
     }
@@ -95,21 +84,8 @@ object DayJson {
         } else {
             emptyMap()
         }
-        val arr = root.optJSONArray("points") ?: JSONArray()
-        val points = ArrayList<TrackPoint>(arr.length())
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            val t = o.getLong("t")
-            points.add(
-                TrackPoint(
-                    timeMillis = t,
-                    lat = o.getDouble("lat"),
-                    lon = o.getDouble("lon"),
-                    accuracyMeters = if (o.has("acc")) o.getDouble("acc").toFloat() else null,
-                    lastTimeMillis = if (o.has("lt")) o.getLong("lt") else t,
-                ),
-            )
-        }
+        val points = parsePoints(root.optJSONArray("points") ?: JSONArray())
+        val relocationHold = parsePoints(root.optJSONArray("relocationHold") ?: JSONArray())
         // Always recompute from points so older inflated distances (pre-filter
         // rules / home GPS wander) heal on the next load.
         val distance = Geo.pathLengthMeters(points)
@@ -128,7 +104,48 @@ object DayJson {
             gpsCheckCount = gpsCheckCount,
             dwellNotes = dwellNotes,
             dwellPhotos = dwellPhotos,
+            relocationHold = relocationHold,
         )
+    }
+
+    private fun pointsJson(points: List<TrackPoint>): JSONArray {
+        val arr = JSONArray()
+        points.forEach { p ->
+            val o = JSONObject()
+                .put("t", p.timeMillis)
+                .put("lat", p.lat)
+                .put("lon", p.lon)
+            if (p.accuracyMeters != null) {
+                o.put("acc", p.accuracyMeters.toDouble())
+            }
+            if (p.lastTimeMillis != p.timeMillis) {
+                o.put("lt", p.lastTimeMillis)
+            }
+            if (p.confirmedPlace) {
+                o.put("cp", true)
+            }
+            arr.put(o)
+        }
+        return arr
+    }
+
+    private fun parsePoints(arr: JSONArray): List<TrackPoint> {
+        val points = ArrayList<TrackPoint>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val t = o.getLong("t")
+            points.add(
+                TrackPoint(
+                    timeMillis = t,
+                    lat = o.getDouble("lat"),
+                    lon = o.getDouble("lon"),
+                    accuracyMeters = if (o.has("acc")) o.getDouble("acc").toFloat() else null,
+                    lastTimeMillis = if (o.has("lt")) o.getLong("lt") else t,
+                    confirmedPlace = o.optBoolean("cp", false),
+                ),
+            )
+        }
+        return points
     }
 
     fun toGpx(record: DayRecord): String = toGpx(listOf(record), exportName = record.title)
