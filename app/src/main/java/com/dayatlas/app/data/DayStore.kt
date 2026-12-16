@@ -94,6 +94,40 @@ class DayStore(context: Context) {
         val pending = pendingPoint.takeIf { pendingDateIso == iso }
         val lastCommitted = existing.points.lastOrNull()
 
+        // A far fix is not drawn until the same place shows up three times.
+        // Handled before the soft-spike gate so a flight is not thrown away
+        // by the 30 km cap, and is not committed on a single sample.
+        when (
+            val relocation = RelocationConfirm.decide(
+                lastCommitted = lastCommitted,
+                cluster = existing.relocationHold,
+                candidate = point,
+            )
+        ) {
+            is RelocationConfirm.Outcome.Hold -> {
+                pendingPoint = null
+                pendingDateIso = null
+                val updated = existing.copy(
+                    relocationHold = relocation.cluster,
+                    gpsCheckCount = existing.checkCount + 1,
+                )
+                persistUnlocked(updated)
+                return@withLock AppendResult(updated, geometryChanged = false, wrote = true)
+            }
+            is RelocationConfirm.Outcome.Commit -> {
+                pendingPoint = null
+                pendingDateIso = null
+                return@withLock commitRelocation(existing, relocation.cluster)
+            }
+            is RelocationConfirm.Outcome.Resume -> {
+                if (existing.relocationHold.isNotEmpty()) {
+                    existing = existing.copy(relocationHold = emptyList())
+                    persistUnlocked(existing)
+                }
+            }
+            null -> Unit
+        }
+
         // Resolve a held soft-departure before judging the new fix against disk.
         if (pending != null && lastCommitted != null) {
             when (
@@ -160,9 +194,32 @@ class DayStore(context: Context) {
         }
     }
 
+    /**
+     * Writes a confirmed relocation. Earlier fixes in [cluster] were already
+     * counted while held; only the confirming fix bumps the GPS counter.
+     * The first pin is marked [TrackPoint.confirmedPlace] so the map keeps
+     * the new city instead of healing it off as a trailing teleport.
+     */
+    private fun commitRelocation(existing: DayRecord, cluster: List<TrackPoint>): AppendResult {
+        var rec = existing.copy(relocationHold = emptyList())
+        var geometryChanged = false
+        cluster.forEachIndexed { index, raw ->
+            val point = if (index == 0) raw.copy(confirmedPlace = true) else raw
+            val bump = if (index == cluster.lastIndex) 1 else 0
+            val result = commitCandidate(rec, point, checkBump = bump)
+            rec = result.record
+            geometryChanged = geometryChanged || result.geometryChanged
+        }
+        return AppendResult(rec, geometryChanged = geometryChanged, wrote = true)
+    }
+
     /** Same-place refresh or append a new pin; always bumps [DayRecord.gpsCheckCount]. */
-    private fun commitCandidate(existing: DayRecord, point: TrackPoint): AppendResult {
-        val nextChecks = existing.checkCount + 1
+    private fun commitCandidate(
+        existing: DayRecord,
+        point: TrackPoint,
+        checkBump: Int = 1,
+    ): AppendResult {
+        val nextChecks = existing.checkCount + checkBump
         val last = existing.points.lastOrNull()
         if (last != null) {
             val drift = Geo.haversineMeters(last.lat, last.lon, point.lat, point.lon)

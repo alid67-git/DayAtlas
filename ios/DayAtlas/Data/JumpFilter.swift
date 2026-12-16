@@ -37,7 +37,8 @@ enum JumpFilter {
         for i in 1..<points.count {
             let anchor = points[anchorIndex]
             let cur = points[i]
-            if !isJump(previous: anchor, candidate: cur) {
+            // Confirmed new place becomes the anchor even when the hop is a hard jump.
+            if !isJump(previous: anchor, candidate: cur) || cur.confirmedPlace {
                 anchorIndex = i
                 continue
             }

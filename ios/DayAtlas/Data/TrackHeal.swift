@@ -35,6 +35,7 @@ enum TrackHeal {
     }
 
     static func spikeScore(previous: TrackPoint, candidate: TrackPoint, next: TrackPoint) -> Double {
+        if candidate.confirmedPlace { return 0 }
         let dPrev = Geo.haversineMeters(previous.lat, previous.lon, candidate.lat, candidate.lon)
         let dNext = Geo.haversineMeters(candidate.lat, candidate.lon, next.lat, next.lon)
         let dSkip = Geo.haversineMeters(previous.lat, previous.lon, next.lat, next.lon)
@@ -69,6 +70,7 @@ enum TrackHeal {
     }
 
     static func shouldDrop(previous: TrackPoint, candidate: TrackPoint) -> Bool {
+        if candidate.confirmedPlace { return false }
         if JumpFilter.isJump(previous: previous, candidate: candidate) { return true }
         let distance = Geo.haversineMeters(previous.lat, previous.lon, candidate.lat, candidate.lon)
         if distance < RouteGaps.minBreakMeters { return false }

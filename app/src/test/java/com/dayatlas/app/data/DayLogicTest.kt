@@ -794,3 +794,99 @@ class GpxExporterNameTest {
         )
     }
 }
+
+class RelocationConfirmTest {
+    // Kurtköy, then Esenboğa — about 320 km, over the 30 km hard cap.
+    private val kurtkoy = TrackPoint(0L, 40.91, 29.32, null)
+
+    private fun ankara(index: Int): TrackPoint {
+        // ~170 m east of the previous sample, still one airport block.
+        return TrackPoint(
+            timeMillis = 2 * 3_600_000L + index * 60_000L,
+            lat = 40.128,
+            lon = 32.995 + index * 0.002,
+            accuracyMeters = null,
+        )
+    }
+
+    @Test
+    fun singleFarFixIsHeldNotCommitted() {
+        val out = RelocationConfirm.decide(kurtkoy, emptyList(), ankara(0))
+        assertTrue(out is RelocationConfirm.Outcome.Hold)
+        assertEquals(1, (out as RelocationConfirm.Outcome.Hold).cluster.size)
+    }
+
+    @Test
+    fun twoSimilarFixesStillWait() {
+        val first = RelocationConfirm.decide(kurtkoy, emptyList(), ankara(0)) as RelocationConfirm.Outcome.Hold
+        val second = RelocationConfirm.decide(kurtkoy, first.cluster, ankara(1))
+        assertTrue(second is RelocationConfirm.Outcome.Hold)
+        assertEquals(2, (second as RelocationConfirm.Outcome.Hold).cluster.size)
+    }
+
+    @Test
+    fun thirdSimilarFixCommitsTheNewPlace() {
+        var cluster = emptyList<TrackPoint>()
+        var outcome: RelocationConfirm.Outcome? = null
+        for (i in 0..2) {
+            outcome = RelocationConfirm.decide(kurtkoy, cluster, ankara(i))
+            if (outcome is RelocationConfirm.Outcome.Hold) cluster = outcome.cluster
+        }
+        assertTrue(outcome is RelocationConfirm.Outcome.Commit)
+        val committed = (outcome as RelocationConfirm.Outcome.Commit).cluster
+        assertEquals(3, committed.size)
+        assertEquals(ankara(0).lat, committed[0].lat, 1e-9)
+    }
+
+    @Test
+    fun wanderToADifferentPlaceRestartsTheHold() {
+        val first = RelocationConfirm.decide(kurtkoy, emptyList(), ankara(0)) as RelocationConfirm.Outcome.Hold
+        val elsewhere = TrackPoint(3 * 3_600_000L, 39.92, 32.85, null)
+        val restarted = RelocationConfirm.decide(kurtkoy, first.cluster, elsewhere)
+        assertTrue(restarted is RelocationConfirm.Outcome.Hold)
+        assertEquals(1, (restarted as RelocationConfirm.Outcome.Hold).cluster.size)
+        assertEquals(elsewhere.lat, restarted.cluster[0].lat, 1e-9)
+    }
+
+    @Test
+    fun returnToTheSavedTrackDropsTheHold() {
+        val first = RelocationConfirm.decide(kurtkoy, emptyList(), ankara(0)) as RelocationConfirm.Outcome.Hold
+        val back = TrackPoint(3 * 3_600_000L, 40.9102, 29.3202, null)
+        assertTrue(RelocationConfirm.decide(kurtkoy, first.cluster, back) is RelocationConfirm.Outcome.Resume)
+    }
+
+    @Test
+    fun ordinaryMoveIsNotARelocation() {
+        val next = TrackPoint(60_000L, 40.911, 29.322, null)
+        assertNull(RelocationConfirm.decide(kurtkoy, emptyList(), next))
+    }
+
+    @Test
+    fun confirmedArrivalIsKeptAndDoesNotCountTheFlight() {
+        val arrival = ankara(0).copy(
+            confirmedPlace = true,
+            lastTimeMillis = ankara(2).timeMillis,
+        )
+        val points = listOf(kurtkoy, arrival)
+        assertTrue(JumpFilter.findJumps(points).isEmpty())
+        assertEquals(points, TrackHeal.withoutReconnectTeleports(points))
+        assertTrue(Geo.pathLengthMeters(points) < 1.0)
+        assertTrue(RouteGaps.shouldBreak(kurtkoy, arrival))
+    }
+
+    @Test
+    fun jsonRoundTripKeepsRelocationHoldAndConfirmedPlace() {
+        val original = DayRecord(
+            date = "2026-12-16",
+            title = "t",
+            points = listOf(kurtkoy, ankara(0).copy(confirmedPlace = true)),
+            distanceMeters = 0.0,
+            relocationHold = listOf(ankara(1)),
+        )
+        val restored = DayJson.fromJson(DayJson.toJson(original))
+        assertEquals(1, restored.relocationHold.size)
+        assertEquals(ankara(1).lon, restored.relocationHold[0].lon, 1e-9)
+        assertTrue(restored.points[1].confirmedPlace)
+        assertFalse(restored.points[0].confirmedPlace)
+    }
+}

@@ -69,7 +69,11 @@ object JumpFilter {
         for (i in 1 until points.size) {
             val anchor = points[anchorIndex]
             val cur = points[i]
-            if (!isJump(anchor, cur)) {
+            // A confirmed new place (three agreeing fixes) is the new anchor,
+            // even though the hop from the previous city is farther than
+            // [MAX_SEGMENT_METERS]. Later points in that city are judged
+            // against it, not against the pre-flight pin.
+            if (!isJump(anchor, cur) || cur.confirmedPlace) {
                 anchorIndex = i
                 continue
             }

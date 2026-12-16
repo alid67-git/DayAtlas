@@ -76,6 +76,7 @@ final class DayStore {
             gpsCheckCount: max(record.gpsCheckCount, record.points.count),
             dwellNotes: record.dwellNotes,
             dwellPhotos: record.dwellPhotos,
+            relocationHold: record.relocationHold,
         )
         persistUnlocked(normalized)
     }
@@ -93,6 +94,7 @@ final class DayStore {
                 gpsCheckCount: record.gpsCheckCount,
                 dwellNotes: record.dwellNotes,
                 dwellPhotos: record.dwellPhotos,
+                relocationHold: record.relocationHold,
             )
         }
     }
@@ -109,6 +111,7 @@ final class DayStore {
                 gpsCheckCount: record.gpsCheckCount,
                 dwellNotes: record.dwellNotes,
                 dwellPhotos: record.dwellPhotos,
+                relocationHold: record.relocationHold,
             )
         }
     }
@@ -132,6 +135,7 @@ final class DayStore {
                 gpsCheckCount: record.gpsCheckCount,
                 dwellNotes: notes,
                 dwellPhotos: record.dwellPhotos,
+                relocationHold: record.relocationHold,
             )
         }
     }
@@ -154,6 +158,7 @@ final class DayStore {
                 gpsCheckCount: record.gpsCheckCount,
                 dwellNotes: record.dwellNotes,
                 dwellPhotos: photos,
+                relocationHold: record.relocationHold,
             )
         }
     }
@@ -192,6 +197,30 @@ final class DayStore {
         )
         let pending = (pendingDateIso == iso) ? pendingPoint : nil
         let lastCommitted = existing.points.last
+
+        if let relocation = RelocationConfirm.decide(
+            lastCommitted: lastCommitted,
+            cluster: existing.relocationHold,
+            candidate: point,
+        ) {
+            switch relocation {
+            case .hold(let cluster):
+                pendingPoint = nil
+                pendingDateIso = nil
+                let updated = copy(existing, gpsCheckCount: existing.checkCount + 1, relocationHold: cluster)
+                persistUnlocked(updated)
+                return updated
+            case .commit(let cluster):
+                pendingPoint = nil
+                pendingDateIso = nil
+                return commitRelocation(existing, cluster)
+            case .resume:
+                if !existing.relocationHold.isEmpty {
+                    existing = copy(existing, relocationHold: [])
+                    persistUnlocked(existing)
+                }
+            }
+        }
 
         if let pending, let lastCommitted {
             switch SpikeConfirm.decide(
@@ -269,6 +298,7 @@ final class DayStore {
             gpsCheckCount: existing.gpsCheckCount,
             dwellNotes: existing.dwellNotes,
             dwellPhotos: existing.dwellPhotos,
+            relocationHold: existing.relocationHold,
         )
         if existing.points.isEmpty,
            (existing.note == nil || existing.note?.isEmpty == true),
@@ -289,6 +319,7 @@ final class DayStore {
             gpsCheckCount: existing.gpsCheckCount,
             dwellNotes: existing.dwellNotes,
             dwellPhotos: existing.dwellPhotos,
+            relocationHold: existing.relocationHold,
         )
         persistUnlocked(updated)
         return updated
@@ -312,6 +343,7 @@ final class DayStore {
             gpsCheckCount: existing.gpsCheckCount,
             dwellNotes: existing.dwellNotes,
             dwellPhotos: existing.dwellPhotos,
+            relocationHold: existing.relocationHold,
         )
         replaceDay(updated)
         return updated
@@ -328,11 +360,27 @@ final class DayStore {
             gpsCheckCount: max(record.gpsCheckCount, record.points.count) + 1,
             dwellNotes: record.dwellNotes,
             dwellPhotos: record.dwellPhotos,
+            relocationHold: record.relocationHold,
         )
     }
 
-    private func commitCandidateUnlocked(_ existing: DayRecord, _ point: TrackPoint) -> DayRecord {
-        let nextChecks = max(existing.gpsCheckCount, existing.points.count) + 1
+    /// Earlier held fixes were already counted. Only the confirming fix bumps GPS.
+    private func commitRelocation(_ existing: DayRecord, _ cluster: [TrackPoint]) -> DayRecord {
+        var rec = copy(existing, relocationHold: [])
+        for (index, raw) in cluster.enumerated() {
+            let point = index == 0 ? raw.markingConfirmedPlace() : raw
+            let bump = index == cluster.count - 1 ? 1 : 0
+            rec = commitCandidateUnlocked(rec, point, checkBump: bump)
+        }
+        return rec
+    }
+
+    private func commitCandidateUnlocked(
+        _ existing: DayRecord,
+        _ point: TrackPoint,
+        checkBump: Int = 1,
+    ) -> DayRecord {
+        let nextChecks = max(existing.gpsCheckCount, existing.points.count) + checkBump
         if let last = existing.points.last {
             let drift = Geo.haversineMeters(last.lat, last.lon, point.lat, point.lon)
             if drift < Geo.samePlaceRadiusM {
@@ -342,6 +390,7 @@ final class DayStore {
                     lon: last.lon,
                     acc: point.acc ?? last.acc,
                     lastTimeMillis: max(point.timeMillis, last.lastTimeMillis),
+                    confirmedPlace: last.confirmedPlace,
                 )
                 var points = existing.points
                 points[points.count - 1] = refreshed
@@ -355,6 +404,7 @@ final class DayStore {
                     gpsCheckCount: nextChecks,
                     dwellNotes: existing.dwellNotes,
                     dwellPhotos: existing.dwellPhotos,
+                    relocationHold: existing.relocationHold,
                 )
                 persistUnlocked(updated)
                 return updated
@@ -380,9 +430,29 @@ final class DayStore {
             gpsCheckCount: gpsChecks ?? (max(existing.gpsCheckCount, existing.points.count) + 1),
             dwellNotes: existing.dwellNotes,
             dwellPhotos: existing.dwellPhotos,
+            relocationHold: existing.relocationHold,
         )
         persistUnlocked(updated)
         return updated
+    }
+
+    private func copy(
+        _ record: DayRecord,
+        gpsCheckCount: Int? = nil,
+        relocationHold: [TrackPoint]? = nil,
+    ) -> DayRecord {
+        DayRecord(
+            date: record.date,
+            title: record.title,
+            points: record.points,
+            distanceMeters: record.distanceMeters,
+            note: record.note,
+            photos: record.photos,
+            gpsCheckCount: gpsCheckCount ?? record.gpsCheckCount,
+            dwellNotes: record.dwellNotes,
+            dwellPhotos: record.dwellPhotos,
+            relocationHold: relocationHold ?? record.relocationHold,
+        )
     }
 
     private func loadUnlocked(_ dateIso: String) -> DayRecord? {
