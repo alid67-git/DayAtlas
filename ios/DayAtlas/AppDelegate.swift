@@ -11,4 +11,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         TrackingController.onAppLaunch(launchedFromLocation: fromLocation)
         return true
     }
+
+    /// Info.plist lists every orientation so App Store validation (ITMS-90474)
+    /// accepts the iPhone-on-iPad slice. The diary itself stays portrait.
+    func application(
+        _ application: UIApplication,
+        supportedInterfaceOrientationsFor window: UIWindow?,
+    ) -> UIInterfaceOrientationMask {
+        .portrait
+    }
 }
