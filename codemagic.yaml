@@ -109,7 +109,10 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # Upload only. The IPA is already internal-only, so App Store Connect
+        # users see it in TestFlight without beta review. submit_to_testflight
+        # asks for that external review and the post-processing step fails.
+        submit_to_testflight: false
         submit_to_app_store: false
       email:
         recipients:
