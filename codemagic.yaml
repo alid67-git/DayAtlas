@@ -31,19 +31,31 @@ workflows:
       - name: Install XcodeGen
         script: brew install xcodegen
 
-      # Bump the build number before generating the project so each
-      # TestFlight upload has a higher CURRENT_PROJECT_VERSION than the
-      # last one App Store Connect has seen (required by Apple). Falls
-      # back to 1 for the very first build, when no TestFlight build
-      # exists yet for this bundle id.
+      # Apple rejects a CFBundleVersion that was already uploaded, including
+      # a build whose processing failed. get-latest-build-number often
+      # misses that, so two retries both ship "1" and the second dies with
+      # "attribute with a value that has already been used". A unix time
+      # is unique and higher than any small build number already used.
       - name: Generate Xcode project (with incremented build number)
         script: |
+          set -euo pipefail
           cd ios
-          LATEST=$(app-store-connect get-latest-build-number "$BUNDLE_ID" || echo 0)
-          BUILD_NUMBER=$((LATEST + 1))
-          echo "Using CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
-          sed -i '' "s/CURRENT_PROJECT_VERSION: \".*\"/CURRENT_PROJECT_VERSION: \"$BUILD_NUMBER\"/" project.yml
+          RAW=$(app-store-connect get-latest-build-number "$BUNDLE_ID" 2>/dev/null || true)
+          echo "get-latest-build-number raw: [$RAW]"
+          LATEST=$(printf '%s\n' "$RAW" | grep -oE '[0-9]+' | sort -n | tail -1 || true)
+          LATEST=${LATEST:-0}
+          STAMP=$(date +%s)
+          if [ "$STAMP" -gt "$LATEST" ]; then
+            BUILD_NUMBER=$STAMP
+          else
+            BUILD_NUMBER=$((LATEST + 1))
+          fi
+          echo "ASC latest=$LATEST CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+          perl -i -pe 's/CURRENT_PROJECT_VERSION: "[^"]*"/CURRENT_PROJECT_VERSION: "'"$BUILD_NUMBER"'"/g' project.yml
+          grep -q "CURRENT_PROJECT_VERSION: \"$BUILD_NUMBER\"" project.yml
           xcodegen generate
+          grep -E -q "CURRENT_PROJECT_VERSION = \"?${BUILD_NUMBER}\"?;" DayAtlas.xcodeproj/project.pbxproj
+          echo "$BUILD_NUMBER" > /tmp/dayatlas_build_number
 
       - name: Set up keychain
         script: keychain initialize
@@ -70,10 +82,27 @@ workflows:
 
       - name: Build App Store IPA
         script: |
+          set -euo pipefail
           cd ios
           xcode-project build-ipa \
             --project "$XCODE_PROJECT" \
             --scheme "$XCODE_SCHEME"
+          EXPECTED=$(cat /tmp/dayatlas_build_number)
+          IPA=$(ls build/ios/ipa/*.ipa | head -1)
+          python3 - "$IPA" "$EXPECTED" <<'PY'
+          import plistlib, sys, zipfile
+          ipa, expected = sys.argv[1], sys.argv[2]
+          with zipfile.ZipFile(ipa) as z:
+              name = next(
+                  n for n in z.namelist()
+                  if n.endswith(".app/Info.plist") and "/PlugIns/" not in n
+              )
+              info = plistlib.loads(z.read(name))
+          got = str(info.get("CFBundleVersion"))
+          print(f"IPA version {info.get('CFBundleShortVersionString')} ({got}), expected build {expected}")
+          if got != expected:
+              raise SystemExit(f"IPA build {got} != {expected}; refusing to upload a duplicate")
+          PY
     artifacts:
       - ios/build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
