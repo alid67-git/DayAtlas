@@ -38,6 +38,14 @@ struct DayDetailView: View {
                     Spacer()
                     Text("\(record.points.count) \(L10n.t("points").lowercased())").foregroundColor(.secondary)
                 }
+                Text("\(L10n.t("last_point")) \(lastPointText) · \(L10n.t("gps")) \(record.checkCount)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                if !record.relocationHold.isEmpty {
+                    Text("Yeni yer doğrulanıyor (\(record.relocationHold.count)/\(RelocationConfirm.requiredFixes))")
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                }
                 let speed = SpeedStats.compute(record.points)
                 Text("\(L10n.t("max_speed")) \(SpeedStats.formatSpeed(speed.maxSpeedKmh)) · \(L10n.t("avg_speed")) \(SpeedStats.formatSpeed(speed.avgSpeedKmh)) · \(SpeedStats.formatActive(speed.activeMillis))")
                     .font(.caption)
@@ -122,6 +130,18 @@ struct DayDetailView: View {
             Button(L10n.t("cancel"), role: .cancel) { jumpPendingDelete = nil }
         }
         .onAppear { reload() }
+        .onReceive(NotificationCenter.default.publisher(for: .dayAtlasPointSaved)) { _ in
+            reload()
+        }
+    }
+
+    private var lastPointText: String {
+        guard let last = record.points.last else { return "—" }
+        let millis = max(last.timeMillis, last.lastTimeMillis)
+        let date = Date(timeIntervalSince1970: Double(millis) / 1000.0)
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
     }
 
     private func reload() {

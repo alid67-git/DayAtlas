@@ -1,5 +1,12 @@
 # Changelog
 
+## iOS 0.5.8 — 2026-12-19
+
+- **Açıkken kayıt:** Eski önbellek konumu canlı akış sayılmaz. Uygulama
+  açıkken konum durursa 15 sn’de bir kontrol edilir ve akış yeniden başlar.
+  Gün ekranında son nokta saati ve GPS kontrol sayısı görünür. Aynı yerde
+  durunca nokta sayısı artmaz; saat ilerler.
+
 ## iOS 0.5.7 — 2026-12-18
 
 - **Uçuş sonrası kayıt:** Aynı yerden üç konum gelince kayıt oradan devam eder.

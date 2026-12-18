@@ -38,6 +38,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     /// At or below this effective interval, keep continuous GPS warm.
     private static let activeTierCeilingSeconds = 30
     private static let foregroundStallSeconds: TimeInterval = 45
+    /// Watchdog tick. Save spacing still follows the adaptive interval.
+    private static let foregroundWatchSeconds: TimeInterval = 15
 
     @Published private(set) var authorizationStatus: CLAuthorizationStatus
     @Published private(set) var isRecording = false
@@ -143,11 +145,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         guard hasAnyLocationPermission else { return }
         // requestLocation fails or returns only a cached fix while updates run.
         if continuousActive || accuracyBurstActive {
-            if foregroundSession {
-                let anchor = lastDeliveryAt ?? updatesStartedAt
-                if let anchor, Date().timeIntervalSince(anchor) > Self.foregroundStallSeconds {
-                    restartUpdates()
-                }
+            if foregroundSession, foregroundStreamStalled() {
+                restartUpdates()
             }
             return
         }
@@ -252,10 +251,16 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         }
     }
 
+    private func foregroundStreamStalled() -> Bool {
+        guard let anchor = lastDeliveryAt ?? updatesStartedAt else { return true }
+        return Date().timeIntervalSince(anchor) > Self.foregroundStallSeconds
+    }
+
     private func startForegroundTimer() {
         stopForegroundTimer()
-        let interval = TimeInterval(max(10, AppPrefs.shared.effectiveIntervalSeconds))
-        foregroundTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+        // Short tick so a stalled foreground stream is restarted within
+        // foregroundStallSeconds. Point spacing is still shouldAccept.
+        foregroundTimer = Timer.scheduledTimer(withTimeInterval: Self.foregroundWatchSeconds, repeats: true) { [weak self] _ in
             self?.sampleNow()
         }
     }
@@ -388,10 +393,17 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard AppPrefs.shared.trackingEnabled else { return }
-        lastDeliveryAt = Date()
+        // A stale callback must not count as a live stream. Otherwise the
+        // foreground watchdog thinks updates are flowing and never restarts,
+        // and the open app stops recording after the cached fix.
         let fresh = locations.filter { LocationFixPolicy.isFresh($0) && LocationFixPolicy.isUsable($0) }
-        guard let location = fresh.last ?? locations.last else { return }
-        guard LocationFixPolicy.isFresh(location) else { return }
+        guard let location = fresh.last else {
+            if foregroundSession, foregroundStreamStalled() {
+                restartUpdates()
+            }
+            return
+        }
+        lastDeliveryAt = Date()
 
         // Speed hint: fast movement tips to motion floor even before backoff.
         if location.speed >= 2.5 { // ~9 km/h
