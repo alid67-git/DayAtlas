@@ -1,5 +1,10 @@
 # Changelog
 
+## iOS 0.5.7 — 2026-12-18
+
+- **Uçuş sonrası kayıt:** Aynı yerden üç konum gelince kayıt oradan devam eder.
+  Tek uzak nokta hâlâ sıçrama sayılır; uçuş çizilmez ve kilometreye eklenmez.
+
 ## iOS 0.5.6 — 2026-12-12
 
 - **Atlas Hub:** `dayatlas://` URL scheme. Hub’dan tıklayınca kurulu native
