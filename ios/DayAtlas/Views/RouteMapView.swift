@@ -9,6 +9,8 @@ struct RouteMapView: UIViewRepresentable {
     /// Point arrival millis that have a note/photo but are not covered by a dwell pin.
     var noteKeys: [Int64] = []
     var followsUser: Bool = false
+    /// Changes when the visible day changes. A new key refits the camera once.
+    var fitKey: String = ""
     var onDwellTap: ((DwellStops.Stop) -> Void)?
     var onJumpTap: ((JumpFilter.Jump) -> Void)?
     var onPointTap: ((TrackPoint) -> Void)?
@@ -76,12 +78,23 @@ struct RouteMapView: UIViewRepresentable {
             }
         }
 
-        if !drawn.isEmpty {
+        let key = fitKey.isEmpty ? (drawn.first.map { String($0.timeMillis) } ?? "") : fitKey
+        if context.coordinator.fittedKey != key {
+            context.coordinator.fittedKey = key
+            context.coordinator.userAdjustedCamera = false
+        }
+        // Live GPS refreshes call updateUIView often. Refitting every time
+        // snaps a pinch-zoom straight back out to the whole track.
+        if !drawn.isEmpty,
+           !context.coordinator.userAdjustedCamera,
+           !Coordinator.userIsGesturing(on: map) {
             let coords = drawn.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
             var region = regionThatFits(coords)
             region.span.latitudeDelta = max(region.span.latitudeDelta, 0.004)
             region.span.longitudeDelta = max(region.span.longitudeDelta, 0.004)
+            context.coordinator.applyingFit = true
             map.setRegion(region, animated: false)
+            context.coordinator.applyingFit = false
         }
     }
 
@@ -95,6 +108,23 @@ struct RouteMapView: UIViewRepresentable {
         var onDwellTap: ((DwellStops.Stop) -> Void)?
         var onJumpTap: ((JumpFilter.Jump) -> Void)?
         var onPointTap: ((TrackPoint) -> Void)?
+        var fittedKey = ""
+        var userAdjustedCamera = false
+        var applyingFit = false
+
+        func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
+            guard !applyingFit else { return }
+            if Self.userIsGesturing(on: mapView) {
+                userAdjustedCamera = true
+            }
+        }
+
+        static func userIsGesturing(on mapView: MKMapView) -> Bool {
+            let recognizers = (mapView.gestureRecognizers ?? []) + mapView.subviews.flatMap { $0.gestureRecognizers ?? [] }
+            return recognizers.contains { recognizer in
+                recognizer.state == .began || recognizer.state == .changed || recognizer.state == .ended
+            }
+        }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? MKPolyline {
