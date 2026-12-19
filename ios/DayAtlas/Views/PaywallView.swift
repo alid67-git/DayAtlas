@@ -1,6 +1,11 @@
 import SwiftUI
 
 struct PaywallView: View {
+    /// Set when this screen replaces the whole app. Nil when it was pushed
+    /// from Settings or Daha, where the navigation back button also works.
+    var onClose: (() -> Void)? = nil
+
+    @Environment(\.dismiss) private var dismiss
     @ObservedObject private var billing = SubscriptionManager.shared
     @State private var promo = ""
     @State private var promoMessage: String?
@@ -66,6 +71,17 @@ struct PaywallView: View {
             }
             .padding()
             .navigationTitle(L10n.t("paywall"))
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L10n.t("close")) {
+                        if let onClose {
+                            onClose()
+                        } else {
+                            dismiss()
+                        }
+                    }
+                }
+            }
             .task { await billing.refresh() }
         }
     }

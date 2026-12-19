@@ -1,5 +1,10 @@
 # Changelog
 
+## iOS 0.5.11 — 2026-12-19
+
+- **Abonelik ekranı:** Kapat düğmesi eklendi. Paywall tüm uygulamayı
+  kilitlediyse Kapat günlüğe döner.
+
 ## iOS 0.5.10 — 2026-12-19
 
 - **GPX yükleme:** Her dosya tek tek gösterilir; gün, nokta sayısı ve
