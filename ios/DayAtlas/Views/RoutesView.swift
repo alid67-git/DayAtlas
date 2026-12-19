@@ -4,6 +4,7 @@ struct RoutesView: View {
     @State private var days: [DayRecord] = []
     @State private var shareURL: URL?
     @State private var showShare = false
+    @State private var pendingDelete: DayRecord?
 
     var body: some View {
         NavigationStack {
@@ -27,6 +28,11 @@ struct RoutesView: View {
                         }
                     }
                     .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) {
+                            pendingDelete = day
+                        } label: {
+                            Label("Sil", systemImage: "trash")
+                        }
                         Button {
                             shareDay(day)
                         } label: {
@@ -62,6 +68,22 @@ struct RoutesView: View {
             .onAppear { reload() }
             .onReceive(NotificationCenter.default.publisher(for: .dayAtlasDaysDidChange)) { _ in
                 reload()
+            }
+            .alert("Bu gün silinsin mi?", isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } },
+            )) {
+                Button("Sil", role: .destructive) {
+                    if let day = pendingDelete {
+                        DayStore.shared.deleteDay(day.date)
+                        pendingDelete = nil
+                        reload()
+                        NotificationCenter.default.post(name: .dayAtlasDaysDidChange, object: nil)
+                    }
+                }
+                Button("Vazgeç", role: .cancel) { pendingDelete = nil }
+            } message: {
+                Text(pendingDelete.map { "\($0.title) · \(DayTitle.formatDistance($0.distanceMeters))" } ?? "")
             }
         }
     }

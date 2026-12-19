@@ -79,6 +79,21 @@ final class DayJsonTests: XCTestCase {
         XCTAssertTrue(DayJson.toGpx(record).contains("<trkpt"))
     }
 
+    func testFractionalGpxTimeKeepsDistance() {
+        let raw = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">
+          <trk><trkseg>
+            <trkpt lat="41.0000" lon="29.0000"><time>2026-12-19T10:00:00.000Z</time></trkpt>
+            <trkpt lat="41.0100" lon="29.0000"><time>2026-12-19T10:02:00.500Z</time></trkpt>
+          </trkseg></trk>
+        </gpx>
+        """
+        let parsed = DayJson.fromGpx(dateIso: "2026-12-19", raw: raw)
+        XCTAssertEqual(2, parsed?.points.count)
+        XCTAssertGreaterThan(parsed?.distanceMeters ?? 0, 500)
+    }
+
     func testFromGpxRoundTrip() {
         let record = DayRecord(
             date: "2026-11-07",

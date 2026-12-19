@@ -19,8 +19,10 @@ struct SettingsView: View {
     @State private var paywallEnabled = AppPrefs.shared.paywallEnabled
     @State private var showImporter = false
     @State private var showFolderPicker = false
-    @State private var pendingCandidates: [DayRestore.Candidate] = []
-    @State private var showConflictConfirm = false
+    @State private var reviewQueue: [DayRestore.Candidate] = []
+    @State private var reviewIndex = 0
+    @State private var approvedImports: [DayRecord] = []
+    @State private var showImportReview = false
     @State private var statusMessage: String?
     @State private var statusIsError = false
     @State private var backupMessage: String?
@@ -127,15 +129,10 @@ struct SettingsView: View {
                         backupMessage = "Klasörde gün dosyası yok"
                         statusIsError = true
                     } else {
-                        let conflicts = candidates.filter(\.hasLocalTrack)
-                        if conflicts.isEmpty {
-                            finishImport(candidates.map(\.incoming))
-                            backupMessage = "\(candidates.count) gün geri yüklendi"
-                            statusIsError = false
-                        } else {
-                            pendingCandidates = candidates
-                            showConflictConfirm = true
-                        }
+                        reviewQueue = candidates
+                        reviewIndex = 0
+                        approvedImports = []
+                        showImportReview = true
                     }
                 }
                 .disabled(!FolderBackup.hasFolder())
@@ -242,20 +239,79 @@ struct SettingsView: View {
         ) { result in
             handleFolderPick(result)
         }
-        .alert("Mevcut günlerin üzerine yazılsın mı?", isPresented: $showConflictConfirm) {
-            Button("İptal", role: .cancel) {
-                pendingCandidates = []
-            }
-            Button("Üzerine yaz", role: .destructive) {
-                finishImport(pendingCandidates.map(\.incoming))
-                pendingCandidates = []
-            }
-        } message: {
-            let conflicts = pendingCandidates.filter(\.hasLocalTrack)
-            let labels = conflicts.prefix(5).map(\.dateIso).joined(separator: ", ")
-            let more = conflicts.count > 5 ? "…" : ""
-            Text("\(conflicts.count) günde zaten rota var (\(labels)\(more)). Devam edersen Android yedeği geçerli olur.")
+        .sheet(isPresented: $showImportReview) {
+            importReviewSheet
         }
+    }
+
+    private var importReviewSheet: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 16) {
+                if reviewIndex < reviewQueue.count {
+                    let candidate = reviewQueue[reviewIndex]
+                    Text("\(reviewIndex + 1) / \(reviewQueue.count)")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Text(candidate.incoming.title)
+                        .font(.title3.bold())
+                    Text(candidate.dateIso)
+                        .foregroundColor(.secondary)
+                    Text("\(candidate.incoming.points.count) nokta · \(DayTitle.formatDistance(candidate.incoming.distanceMeters))")
+                        .font(.headline)
+                    if candidate.incoming.distanceMeters < 1, candidate.incoming.points.count >= 2 {
+                        Text("Bu dosyada kilometre hesaplanamadı. Saat bilgisi eksik olabilir.")
+                            .font(.footnote)
+                            .foregroundColor(.orange)
+                    }
+                    if let current = candidate.current, !current.points.isEmpty {
+                        Text("Telefonda bu gün zaten var: \(current.points.count) nokta · \(DayTitle.formatDistance(current.distanceMeters)). Yüklersen üzerine yazılır.")
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    Button(candidate.hasLocalTrack ? "Üzerine yaz" : "Bu günü yükle") {
+                        approvedImports.append(candidate.incoming)
+                        advanceImportReview()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button("Bu günü atla") {
+                        advanceImportReview()
+                    }
+                    Button("Kalanları iptal et", role: .cancel) {
+                        finishReviewedImport()
+                    }
+                } else {
+                    Text("İncelenecek gün kalmadı.")
+                    Button("Kapat") { finishReviewedImport() }
+                }
+            }
+            .padding()
+            .navigationTitle("GPX onayı")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .interactiveDismissDisabled()
+    }
+
+    private func advanceImportReview() {
+        if reviewIndex + 1 < reviewQueue.count {
+            reviewIndex += 1
+        } else {
+            finishReviewedImport()
+        }
+    }
+
+    private func finishReviewedImport() {
+        showImportReview = false
+        let records = approvedImports
+        reviewQueue = []
+        reviewIndex = 0
+        approvedImports = []
+        if records.isEmpty {
+            statusIsError = false
+            statusMessage = "Hiçbir gün yüklenmedi."
+            return
+        }
+        finishImport(records)
     }
 
     private var authorizationText: String {
@@ -308,13 +364,10 @@ struct SettingsView: View {
                 statusMessage = "Geçerli gün dosyası bulunamadı (yyyy-MM-dd.gpx / .json)."
                 return
             }
-            let conflicts = candidates.filter(\.hasLocalTrack)
-            if conflicts.isEmpty {
-                finishImport(candidates.map(\.incoming))
-            } else {
-                pendingCandidates = candidates
-                showConflictConfirm = true
-            }
+            reviewQueue = candidates
+            reviewIndex = 0
+            approvedImports = []
+            showImportReview = true
         }
     }
 
