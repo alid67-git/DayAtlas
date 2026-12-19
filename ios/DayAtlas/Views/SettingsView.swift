@@ -129,15 +129,10 @@ struct SettingsView: View {
                         backupMessage = "Klasörde gün dosyası yok"
                         statusIsError = true
                     } else {
-                        let conflicts = candidates.filter(\.hasLocalTrack)
-                        if conflicts.isEmpty {
-                            finishImport(candidates.map(\.incoming))
-                            backupMessage = "\(candidates.count) gün geri yüklendi"
-                            statusIsError = false
-                        } else {
-                            pendingCandidates = candidates
-                            showConflictConfirm = true
-                        }
+                        reviewQueue = candidates
+                        reviewIndex = 0
+                        approvedImports = []
+                        showImportReview = true
                     }
                 }
                 .disabled(!FolderBackup.hasFolder())
