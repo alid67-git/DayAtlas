@@ -1,5 +1,10 @@
 # Changelog
 
+## iOS 0.5.9 — 2026-12-19
+
+- **Harita yakınlaştırma:** Parmakla büyütünce harita tüm rotaya geri
+  küçülmez. Gün değişince kamera bir kez rotaya oturur.
+
 ## iOS 0.5.8 — 2026-12-19
 
 - **Açıkken kayıt:** Eski önbellek konumu canlı akış sayılmaz. Uygulama

@@ -27,6 +27,7 @@ struct DayDetailView: View {
                 dwellStops: dwells,
                 jumps: jumps,
                 noteKeys: noteKeys,
+                fitKey: dateIso,
                 onDwellTap: { editingDwell = $0 },
                 onJumpTap: { jumpPendingDelete = $0 },
                 onPointTap: { editingPoint = PointEdit(point: $0) },
