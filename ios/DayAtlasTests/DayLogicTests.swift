@@ -145,6 +145,7 @@ final class DayRestoreTests: XCTestCase {
     func testDateIsoFromFileName() {
         XCTAssertEqual("2026-11-07", DayRestore.dateIsoFromFileName("2026-11-07.gpx"))
         XCTAssertEqual("2026-11-07", DayRestore.dateIsoFromFileName("/tmp/2026-11-07.json"))
+        XCTAssertEqual("2026-10-26", DayRestore.dateIsoFromFileName("RideAtlas_2026-10-26.gpx"))
         XCTAssertNil(DayRestore.dateIsoFromFileName("notes.txt"))
     }
 }

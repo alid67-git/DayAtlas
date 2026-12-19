@@ -1,5 +1,10 @@
 # Changelog
 
+## iOS 0.5.12 — 2026-12-19
+
+- **GPX geri yükleme:** RideAtlas gibi başka uygulamanın GPX dosyaları
+  seçilebilir. Dosya adındaki `yyyy-MM-dd` tarihi okunur.
+
 ## iOS 0.5.11 — 2026-12-19
 
 - **Abonelik ekranı:** Kapat düğmesi eklendi. Paywall tüm uygulamayı

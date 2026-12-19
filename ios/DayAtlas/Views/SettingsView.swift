@@ -28,8 +28,14 @@ struct SettingsView: View {
     @State private var backupMessage: String?
     @State private var folderSummary = FolderBackup.folderSummary()
 
-    private var gpxType: UTType {
-        UTType(filenameExtension: "gpx") ?? .xml
+    /// RideAtlas and other apps often tag `.gpx` as XML or plain data.
+    /// A GPX-only type leaves those files visible but not selectable.
+    private var importTypes: [UTType] {
+        var types: [UTType] = [.json, .xml, .data, .item]
+        if let gpx = UTType(filenameExtension: "gpx") {
+            types.insert(gpx, at: 0)
+        }
+        return types
     }
 
     var body: some View {
@@ -191,7 +197,7 @@ struct SettingsView: View {
             } header: {
                 Text(L10n.t("android_restore"))
             } footer: {
-                Text("Android Drive yedeğindeki yyyy-MM-dd.gpx veya .json dosyalarını seç. Aynı gün telefonda varsa üzerine yazılır.")
+                Text("yyyy-MM-dd.gpx, RideAtlas_yyyy-MM-dd.gpx veya .json dosyalarını seç. Aynı gün telefonda varsa üzerine yazılır.")
             }
 
             Section("Arka plan / yeniden başlatma") {
@@ -227,7 +233,7 @@ struct SettingsView: View {
         }
         .fileImporter(
             isPresented: $showImporter,
-            allowedContentTypes: [.json, gpxType],
+            allowedContentTypes: importTypes,
             allowsMultipleSelection: true
         ) { result in
             handleImport(result)
