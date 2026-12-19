@@ -127,6 +127,18 @@ enum DayJson {
     }
 
     /// Parses a DayAtlas (or compatible) GPX track back into a day record.
+    /// GPX `<time>` values: `...Z`, numeric offsets, and fractional seconds.
+    static func parseGpxTime(_ raw: String) -> Date? {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: text) { return date }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        return plain.date(from: text)
+    }
+
     static func fromGpx(dateIso: String, raw: String) -> DayRecord? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.range(of: "<gpx", options: [.caseInsensitive, .diacriticInsensitive]) != nil else {
@@ -281,12 +293,11 @@ private final class GpxTrackParser: NSObject, XMLParserDelegate {
                 currentHdop = nil
             }
             guard let lat = currentLat, let lon = currentLon else { return }
-            let millis: Int64
-            if let time = currentTime, let date = ISO8601DateFormatter().date(from: time) {
-                millis = Int64(date.timeIntervalSince1970 * 1000)
-            } else {
-                millis = Int64(points.count)
-            }
+            // A missing or unparsed time used to become the point index (0, 1, 2…).
+            // One-millisecond gaps made every leg look faster than 120 km/h, so
+            // the imported day kept its points and showed 0 km.
+            guard let time = currentTime, let date = DayJson.parseGpxTime(time) else { return }
+            let millis = Int64((date.timeIntervalSince1970 * 1000).rounded())
             let acc = currentHdop.flatMap(Double.init)
             points.append(TrackPoint(timeMillis: millis, lat: lat, lon: lon, acc: acc))
         } else if name == "name" {

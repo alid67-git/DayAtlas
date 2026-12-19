@@ -1,5 +1,13 @@
 # Changelog
 
+## iOS 0.5.10 — 2026-12-19
+
+- **GPX yükleme:** Her dosya tek tek gösterilir; gün, nokta sayısı ve
+  kilometre onaydan sonra yazılır. Kesirli saniyeli GPX saatleri okunur,
+  içe aktarılan gün 0 km kalmaz.
+- **Gün silme:** Rotalar’da günü sola kaydırıp silmek, yanlış yüklenen
+  kaydı kaldırır.
+
 ## iOS 0.5.9 — 2026-12-19
 
 - **Harita yakınlaştırma:** Parmakla büyütünce harita tüm rotaya geri

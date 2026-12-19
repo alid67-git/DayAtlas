@@ -26,6 +26,17 @@ final class DayStore {
         daysDirectory.appendingPathComponent("\(dateIso).gpx")
     }
 
+    /// Removes one calendar day: track files and that day's photos.
+    func deleteDay(_ dateIso: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        try? fileManager.removeItem(at: jsonURL(for: dateIso))
+        try? fileManager.removeItem(at: gpxURL(for: dateIso))
+        let photos = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("photos/\(dateIso)", isDirectory: true)
+        try? fileManager.removeItem(at: photos)
+    }
+
     func load(_ dateIso: String) -> DayRecord? {
         lock.lock()
         defer { lock.unlock() }
