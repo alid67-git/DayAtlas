@@ -5,7 +5,7 @@ import Foundation
 /// `com.dayatlas.app.backup.DayRestore`.
 enum DayRestore {
     private static let dateFile = try! NSRegularExpression(
-        pattern: #"^(\d{4}-\d{2}-\d{2})\.(gpx|json)$"#,
+        pattern: #"(\d{4}-\d{2}-\d{2})"#,
         options: [.caseInsensitive],
     )
 
