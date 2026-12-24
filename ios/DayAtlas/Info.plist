@@ -61,7 +61,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 
-	<!-- Diary: significant-location + short GPS bursts while recording. -->
+	<!-- Timed GPS while recording, same interval ladder as Android. -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>
@@ -78,7 +78,7 @@
 	<true/>
 
 	<!--
-	 myTracks Diary tarzı: sürekli GPS yok. Significant-location + kısa GPS.
+	 Kayıt açıkken GPS, Android’deki aralık merdiveniyle sürer.
 	 "Her Zaman" Home / kilit / reboot sonrası devam için. Force-quit yeniden başlatmaz.
 	-->
 	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
@@ -89,7 +89,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>DayAtlas, günlük rotanızı kaydetmek için konumunuzu kullanır.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Günlük modda DayAtlas, Home veya kilitte de konum almak için “Her Zaman” ister (otomatik kademe: durunca seyrek, hareket edince daha sık). Yukarı kaydırıp kapatırsanız kayıt durur.</string>
+	<string>Günlük modda DayAtlas, Home veya kilitte de Android ile aynı aralıkta konum almak için “Her Zaman” ister. Yukarı kaydırıp kapatırsanız kayıt durur.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>DayAtlas, hareket ettiğinizi algılayıp GPS örneklemesini otomatik sıklaştırmak için hareket verisini kullanır.</string>
 	<key>NSCameraUsageDescription</key>

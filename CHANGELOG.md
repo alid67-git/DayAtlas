@@ -1,5 +1,11 @@
 # Changelog
 
+## iOS 0.5.14 — 2026-12-24
+
+- **GPS aralığı:** iPhone, Android ile aynı zamanlı örneklemeyi kullanır.
+  Otururken arka plan artık yalnızca ~500 m harekette uyanmaz; süre dolunca
+  nokta alınır. Hareket edince aralık yine ~10 sn’ye iner.
+
 ## 1.1.46 — 2026-12-24
 
 - **Rota boşlukları:** 5 dk örneklemede geciken sürüş noktası artık çizgiyi

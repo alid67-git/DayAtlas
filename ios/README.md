@@ -2,8 +2,8 @@
 
 Android'deki DayAtlas'ın native Swift/SwiftUI karşılığı. Aynı ürün fikri
 (günlük rota defteri), aynı dosya formatı (`Documents/days/yyyy-MM-dd.json`
-ve `.gpx`, Android'le birebir aynı JSON şeması). Arka plan kaydı **otomatik kademeli**: durunca SLC + kısa GPS; hareket edince
-Android’deki gibi ladder ile sık örnekleme + hafif GPS; oturunca kabalaşır.
+ve `.gpx`, Android'le birebir aynı JSON şeması). Arka plan kaydı Android ile
+aynı zamanlı aralığı kullanır: hareket edince ~10 sn, oturunca kademeli kabalaşır.
 Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activity kapalı).
 
 ## Ekranlar (Android parity)
@@ -20,8 +20,8 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 
 | | Android | iOS |
 | --- | --- | --- |
-| Arka plan | Foreground service + AlarmManager | SLC (~500 m) + kısa GPS burst (myTracks Diary) |
-| Ön plan örnekleme | Aynı zamanlayıcı | `requestLocation()` + Ayarlar aralığı |
+| Arka plan | Foreground service + AlarmManager | Sürekli konum güncellemesi + aynı aralık merdiveni |
+| Ön plan örnekleme | Aynı zamanlayıcı | Aynı aralık, açık uygulamada sürekli güncelleme |
 | Reboot sonrası devam | `BOOT_COMPLETED` (OEM izin verirse) | SLC uyanma (Always + kilit aç + force-quit yok) |
 | Force-quit | OEM’e göre değişir | Yeniden başlamaz — elle aç |
 
@@ -29,14 +29,14 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 
 | Senaryo | Durum |
 | --- | --- |
-| Home’a dönmek (kart duruyor) | Çalışır — SLC + kısa GPS + **Her Zaman** (sürekli GPS yok) |
+| Home’a dönmek (kart duruyor) | Çalışır — aynı aralık + **Her Zaman** |
 | Yeniden başlatma | Çalışabilir — Always + kilidi bir kez aç + force-quit yok |
 | Yukarı kaydırıp kapatmak | **Çalışmaz** — Apple force-quit sonrası konumla yeniden başlatmaz (myTracks da böyle) |
 | Son kullanılanlarda gizle (Android RecentsHider) | **Yok** — iOS public API vermez; UI’yi öldürmek kaydı bozar |
 
-Pil: sürekli `startUpdatingLocation` (myTracks Trip GPS) bilerek kapalı.
-Diary = seyrek nokta + düşük pil; denser rota için Trip tarzı GPS gerekir ve
-pil artar.
+Kayıt açıkken konum güncellemesi açık kalır; nokta sıklığı Android’deki
+aralık merdiveniyle aynıdır. Bu, yalnızca ~500 m harekette uyanan eski
+arka plan kipinden daha fazla pil kullanır.
 
 ## CI
 
@@ -71,7 +71,7 @@ Xcode açılınca:
    significant-location-change testi anlamlı değildir.
 3. Uygulamada Ayarlar → Günlük mod'u açın; sistem önce "Uygulamayı
    kullanırken", ardından "Her Zaman" izni soracak — ikisini de kabul edin.
-4. Kayıt açıkken Home’a dönün; ~500 m hareketle yeni nokta (kısa GPS burst).
+4. Kayıt açıkken Home’a dönün; ayarlı aralık dolunca yeni nokta gelir.
    Reboot: kilidi açın. Force-quit sonrası elle açın.
 
 ## Android yedeğini geri yükleme

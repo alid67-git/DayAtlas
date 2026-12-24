@@ -16,13 +16,13 @@ struct HelpView: View {
         DayAtlas — günlük iz
 
         Ne yapar?
-        Günlük rota defteri: mesafe ve izi gün gün saklar. myTracks “Diary” gibi pil dostu — sürekli GPS değil.
+        Günlük rota defteri: mesafe ve izi gün gün saklar. Örnekleme aralığı Android ile aynıdır.
 
         Günlük mod
-        Açıkken kayıt otomatik devam eder. Otomatik kademe (Android ile aynı ladder): durunca SLC + kısa GPS; hareket edince aralık incelir ve hafif GPS açılır; oturunca tekrar kabalaşır. Ayarlar’daki saniye taban aralıktır.
+        Açıkken kayıt otomatik devam eder. Otomatik kademe Android ile aynıdır: hareket edince aralık ~10 sn’ye iner, oturunca kademeli kabalaşır. Ayarlar’daki saniye taban aralıktır.
 
         Arka plan / reboot / kapatma
-        • Home’a dönmek: SLC ile devam (“Her Zaman” gerekir). Durum yalnızca uygulamadayken görünür (Island / mavi çubuk yok).
+        • Home’a dönmek: aynı aralıkla kayıt sürer (“Her Zaman” gerekir). Durum yalnızca uygulamadayken görünür (Island / mavi çubuk yok).
         • Yeniden başlatma: kilidi bir kez açın; günlük mod açıksa iOS uygulamayı konum olayıyla yeniden başlatabilir.
         • Yukarı kaydırarak kapatmak: Apple yeniden başlatmaz — elle açın (myTracks ile aynı).
         • Son kullanılanlarda gizleme: yalnızca Android’de var; iOS’ta mümkün değil.

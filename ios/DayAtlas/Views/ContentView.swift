@@ -46,7 +46,7 @@ struct ContentView: View {
                         toggleTracking()
                     }
                     .buttonStyle(.borderedProminent)
-                    Text("Günlük mod kapalı. Başlat’a basınca arka planda seyrek (pil dostu) nokta alınır; yukarı kaydırıp kapatırsanız kayıt durur.")
+                    Text("Günlük mod kapalı. Başlat’a basınca arka planda Android ile aynı aralıkta nokta alınır; yukarı kaydırıp kapatırsanız kayıt durur.")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
