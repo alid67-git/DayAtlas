@@ -7,7 +7,7 @@ enum TrackMotion {
     static let pathOscillationDot = -0.3
     static let pathStationarySpeedKmh = 4.0
     static let pathCompareIntervalMs: Int64 = 60_000
-    static let maxSegmentGapMs = RouteGaps.gapMs
+    static let maxSegmentGapMs = RouteGaps.driveGapMs
     static let maxRealisticSpeedKmh = JumpFilter.maxSpeedKmh
 
     struct Segment: Equatable {

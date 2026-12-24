@@ -135,7 +135,9 @@ final class JumpFilterTests: XCTestCase {
 final class RouteGapsTests: XCTestCase {
     func testBreaksOnLongGap() {
         let a = TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)
-        let b = TrackPoint(timeMillis: 10 * 60_000, lat: 41.02, lon: 29.02, acc: nil)
+        let delayed = TrackPoint(timeMillis: 8 * 60_000, lat: 41.04, lon: 29.0, acc: nil)
+        XCTAssertFalse(RouteGaps.shouldBreak(previous: a, current: delayed))
+        let b = TrackPoint(timeMillis: 20 * 60_000, lat: 41.02, lon: 29.02, acc: nil)
         XCTAssertTrue(RouteGaps.shouldBreak(previous: a, current: b))
         XCTAssertEqual([0, 1], RouteGaps.segmentStarts([a, b]))
     }

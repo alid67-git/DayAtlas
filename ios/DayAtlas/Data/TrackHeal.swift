@@ -74,8 +74,11 @@ enum TrackHeal {
         if JumpFilter.isJump(previous: previous, candidate: candidate) { return true }
         let distance = Geo.haversineMeters(previous.lat, previous.lon, candidate.lat, candidate.lon)
         if distance < RouteGaps.minBreakMeters { return false }
-        if distance >= RouteGaps.maxContinuousMeters { return true }
         let dt = candidate.timeMillis - previous.lastTimeMillis
-        return dt > RouteGaps.gapMs
+        if dt > RouteGaps.driveGapMs { return true }
+        if dt > 0 && dt <= RouteGaps.denseSpikeMs && distance >= RouteGaps.maxContinuousMeters {
+            return true
+        }
+        return false
     }
 }

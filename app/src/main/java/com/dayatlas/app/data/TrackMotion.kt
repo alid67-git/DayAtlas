@@ -65,10 +65,10 @@ object TrackMotion {
 
     /**
      * Gaps longer than this are reconnects after airplane / Doze / signal
-     * loss — not driven distance. Kept in sync with [RouteGaps.GAP_MS]
-     * (6 min so external ~5 min trackers like myTracks still count).
+     * loss — not driven distance. Kept in sync with [RouteGaps.DRIVE_GAP_MS]
+     * so a late 5-minute driving sample still counts.
      */
-    const val MAX_SEGMENT_GAP_MS = RouteGaps.GAP_MS
+    const val MAX_SEGMENT_GAP_MS = RouteGaps.DRIVE_GAP_MS
 
     data class Segment(
         val distanceMeters: Double,
