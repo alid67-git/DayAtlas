@@ -98,7 +98,7 @@ class RangeStatsTest {
         // Stored field claims 77 km; points are a short real leg + a gap teleport.
         val parked = TrackPoint(0L, 7.88, 98.39, null)
         val shortMove = TrackPoint(120_000L, 7.89, 98.39, null) // ~1.1 km in 2 min
-        val teleport = TrackPoint(120_000L + 600_000L, 8.05, 98.39, null) // ~19 km after 10 min gap
+        val teleport = TrackPoint(120_000L + 20 * 60_000L, 8.05, 98.39, null) // ~19 km after 20 min gap
         val record = DayRecord(
             date = "2026-11-03",
             title = "t",

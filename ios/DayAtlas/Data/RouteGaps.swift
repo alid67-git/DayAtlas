@@ -3,6 +3,8 @@ import Foundation
 /// Mirrors app/.../RouteGaps.kt — where the map polyline should break.
 enum RouteGaps {
     static let gapMs: Int64 = 6 * 60_000
+    /// Late 5-minute driving samples stay connected up to this silence.
+    static let driveGapMs: Int64 = 15 * 60_000
     static let minBreakMeters = 800.0
     static let maxContinuousMeters = 2_000.0
     static let denseSpikeMs: Int64 = 90_000
@@ -13,7 +15,7 @@ enum RouteGaps {
         if distance < minBreakMeters { return false }
         if JumpFilter.isJump(previous: previous, candidate: current) { return true }
         let dt = current.timeMillis - previous.lastTimeMillis
-        if dt > gapMs { return true }
+        if dt > driveGapMs { return true }
         if dt > 0 && dt <= denseSpikeMs {
             if distance >= maxContinuousMeters { return true }
             let speedKmh = (distance / (Double(dt) / 1000.0)) * 3.6

@@ -106,9 +106,16 @@ object TrackHeal {
             candidate.lon,
         )
         if (distance < RouteGaps.MIN_BREAK_METERS) return false
-        if (distance >= RouteGaps.MAX_CONTINUOUS_METERS) return true
         val dt = candidate.timeMillis - previous.lastTimeMillis
-        return dt > RouteGaps.GAP_MS
+        // A normal 5-minute highway chord is several km. Drop it only when
+        // the silence is longer than a delayed driving sample.
+        if (dt > RouteGaps.DRIVE_GAP_MS) return true
+        if (dt > 0L && dt <= RouteGaps.DENSE_SPIKE_MS &&
+            distance >= RouteGaps.MAX_CONTINUOUS_METERS
+        ) {
+            return true
+        }
+        return false
     }
 
     /** Minimum detour (meters) before a mid pin counts as a removable spike. */

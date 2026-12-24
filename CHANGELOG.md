@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.46 — 2026-12-24
+
+- **Rota boşlukları:** 5 dk örneklemede geciken sürüş noktası artık çizgiyi
+  koparmaz. 15 dakikadan uzun sessizlik ve sıçramalar ayrı kalır. Aynı
+  aralık kilometreye de girer.
+
+## iOS 0.5.13 — 2026-12-24
+
+- **Rota boşlukları:** Android 1.1.46 ile aynı kural. Geciken sürüş
+  örnekleri haritada birleşir.
+
 ## iOS 0.5.12 — 2026-12-19
 
 - **GPX geri yükleme:** RideAtlas gibi başka uygulamanın GPX dosyaları

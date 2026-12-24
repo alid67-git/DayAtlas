@@ -155,11 +155,20 @@ class RouteGapsTest {
     }
 
     @Test
-    fun airplaneReconnectBreaksPath() {
-        // ~19 km after 10 min — JumpFilter speed looks like driving, but the
-        // map must not draw a corridor line across the gap.
+    fun delayedDrivingSampleStaysContinuous() {
+        // 5 min sampling that lands at 8 min, ~6 km, ~45 km/h. The old 6 min
+        // cut split this ordinary drive into a map gap.
+        val a = TrackPoint(0L, 41.0, 29.0, null)
+        val b = TrackPoint(8 * 60_000L, 41.054, 29.0, null)
+        assertFalse(RouteGaps.shouldBreak(a, b))
+        assertEquals(listOf(0), RouteGaps.segmentStarts(listOf(a, b)))
+        assertTrue(Geo.pathLengthMeters(listOf(a, b)) > 5_000.0)
+    }
+
+    @Test
+    fun longSilenceStillBreaksPath() {
         val south = TrackPoint(0L, 7.88, 98.38, null)
-        val north = TrackPoint(10 * 60_000L, 8.05, 98.38, null)
+        val north = TrackPoint(20 * 60_000L, 8.05, 98.38, null)
         assertTrue(RouteGaps.shouldBreak(south, north))
         assertEquals(listOf(0, 1), RouteGaps.segmentStarts(listOf(south, north)))
     }
@@ -204,9 +213,9 @@ class RouteGapsTest {
     @Test
     fun fourPassBounceSplitsIntoDisconnectedPins() {
         val a = TrackPoint(0L, 7.88, 98.38, null)
-        val b = TrackPoint(10 * 60_000L, 8.05, 98.38, null)
-        val a2 = TrackPoint(20 * 60_000L, 7.88, 98.38, null)
-        val b2 = TrackPoint(30 * 60_000L, 8.05, 98.38, null)
+        val b = TrackPoint(20 * 60_000L, 8.05, 98.38, null)
+        val a2 = TrackPoint(40 * 60_000L, 7.88, 98.38, null)
+        val b2 = TrackPoint(60 * 60_000L, 8.05, 98.38, null)
         assertEquals(listOf(0, 1, 2, 3), RouteGaps.segmentStarts(listOf(a, b, a2, b2)))
     }
 }
@@ -215,9 +224,9 @@ class TrackHealTest {
     @Test
     fun fourPassAirplaneBounceDropsFarPins() {
         val a = TrackPoint(0L, 7.88, 98.38, null)
-        val b = TrackPoint(10 * 60_000L, 8.05, 98.38, null)
-        val a2 = TrackPoint(20 * 60_000L, 7.88, 98.38, null)
-        val b2 = TrackPoint(30 * 60_000L, 8.05, 98.38, null)
+        val b = TrackPoint(20 * 60_000L, 8.05, 98.38, null)
+        val a2 = TrackPoint(40 * 60_000L, 7.88, 98.38, null)
+        val b2 = TrackPoint(60 * 60_000L, 8.05, 98.38, null)
         val healed = TrackHeal.withoutReconnectTeleports(listOf(a, b, a2, b2))
         assertEquals(listOf(a, a2), healed)
     }
@@ -251,7 +260,7 @@ class TrackHealTest {
     @Test
     fun trailingReconnectAloneIsDropped() {
         val south = TrackPoint(0L, 7.88, 98.38, null)
-        val north = TrackPoint(10 * 60_000L, 8.05, 98.38, null)
+        val north = TrackPoint(20 * 60_000L, 8.05, 98.38, null)
         val healed = TrackHeal.withoutReconnectTeleports(listOf(south, north))
         assertEquals(listOf(south), healed)
     }
@@ -537,12 +546,11 @@ class SpeedStatsTest {
 
     @Test
     fun airplaneModeCorridorTeleportDoesNotInflateDistanceOrMax() {
-        // Phuket-scale: ~19 km N↔S after a 10 min radio outage. Implied speed
-        // is ~114 km/h (under JumpFilter 120), which previously counted as a
-        // real driven leg and drew a parallel corridor line on the map.
+        // Phuket-scale: ~19 km N↔S after a 20 min silence. Longer than a
+        // delayed driving sample, so the chord is not driven distance.
         val south = TrackPoint(0L, 7.88, 98.38, null)
-        val north = TrackPoint(10 * 60_000L, 8.05, 98.38, null)
-        val southAgain = TrackPoint(20 * 60_000L, 7.88, 98.38, null)
+        val north = TrackPoint(20 * 60_000L, 8.05, 98.38, null)
+        val southAgain = TrackPoint(40 * 60_000L, 7.88, 98.38, null)
         assertTrue(JumpFilter.shouldAccept(listOf(south), north))
         val points = listOf(south, north, southAgain)
         val stats = SpeedStats.compute(points)

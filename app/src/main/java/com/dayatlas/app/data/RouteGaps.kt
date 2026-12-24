@@ -19,11 +19,18 @@ object RouteGaps {
      * Any hop at least this long after a tracking gap is treated as a
      * reconnect, not a driven path.
      *
-     * 6 min (not 5) so external apps that sample “every 5 minutes” but
-     * land at 5:01–5:05 still draw/count as continuous driving. Real
-     * stops in those GPX files are typically 10+ minutes.
+     * Spike confirmation still uses this 6 min window. Map drawing and
+     * distance use [DRIVE_GAP_MS], so a late 5-minute driving sample stays
+     * on the line.
      */
     const val GAP_MS = 6 * 60_000L
+
+    /**
+     * A late 5-minute sample often lands past [GAP_MS] while the car is
+     * still driving. Those chords stay on the map when the implied speed
+     * is a normal drive. A longer silence still splits the line.
+     */
+    const val DRIVE_GAP_MS = 15 * 60_000L
 
     /** Ignore tiny reconnects (still inside the same block). */
     const val MIN_BREAK_METERS = 800.0
@@ -38,7 +45,7 @@ object RouteGaps {
 
     /**
      * Window for [MAX_CONTINUOUS_METERS] / [BREAK_SPEED_KMH] map breaks.
-     * Above this, only [JumpFilter] + [GAP_MS] split the polyline.
+     * Above this, only [JumpFilter] + [DRIVE_GAP_MS] split the polyline.
      */
     const val DENSE_SPIKE_MS = 90_000L
 
@@ -58,7 +65,7 @@ object RouteGaps {
         if (distance < MIN_BREAK_METERS) return false
         if (JumpFilter.isJump(previous, current)) return true
         val dt = current.timeMillis - previous.lastTimeMillis
-        if (dt > GAP_MS) return true
+        if (dt > DRIVE_GAP_MS) return true
         // Short-interval spikes only — do not shatter ~5 min highway chords.
         if (dt > 0L && dt <= DENSE_SPIKE_MS) {
             if (distance >= MAX_CONTINUOUS_METERS) return true
