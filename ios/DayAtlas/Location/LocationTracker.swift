@@ -23,19 +23,16 @@ enum LocationFixPolicy {
     }
 }
 
-/// Automatic GPS tiers (Android StationaryBackoff + MotionWake):
-///
-/// - **Idle** (sit-still, coarsened interval): SLC + short GPS accuracy bursts.
-/// - **Active** (moving / motion floor ~10–30 s): lightweight continuous updates
-///   (`hundredMeters`, distance filter, auto-pause) until backoff coarsens again.
-/// - **Foreground**: while the app is open, keep updates flowing even when
-///   standing still, and save the best fix if a GPS burst never reaches 65 m.
+/// Timed GPS like Android: while recording, keep updates running in the
+/// foreground and in the background. Save spacing follows the same adaptive
+/// interval (10 s while moving, coarsening up to the settings base / 5 min
+/// while sitting). Significant-location changes stay on as a wake backup.
 ///
 /// Force-quit still stops relaunch until the user opens the app.
 final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = LocationTracker()
 
-    /// At or below this effective interval, keep continuous GPS warm.
+    /// At or below this effective interval the ladder is in the moving tier.
     private static let activeTierCeilingSeconds = 30
     private static let foregroundStallSeconds: TimeInterval = 45
     /// Watchdog tick. Save spacing still follows the adaptive interval.
@@ -68,9 +65,9 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         authorizationStatus = manager.authorizationStatus
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
-        manager.distanceFilter = 50
-        manager.pausesLocationUpdatesAutomatically = true
+        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        manager.distanceFilter = kCLDistanceFilterNone
+        manager.pausesLocationUpdatesAutomatically = false
         manager.activityType = .other
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = false
@@ -145,7 +142,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         guard hasAnyLocationPermission else { return }
         // requestLocation fails or returns only a cached fix while updates run.
         if continuousActive || accuracyBurstActive {
-            if foregroundSession, foregroundStreamStalled() {
+            if foregroundStreamStalled() {
                 restartUpdates()
             }
             return
@@ -166,7 +163,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     @objc private func appWillResignActive() {
         foregroundSession = false
         stopForegroundTimer()
-        // Keep SLC + current tier GPS policy in background.
+        // Keep the Android-style timed stream running after Home.
         if AppPrefs.shared.trackingEnabled, hasAnyLocationPermission {
             applyTier(sample: false)
         }
@@ -178,16 +175,12 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         applyTier(sample: true)
     }
 
-    /// Switch idle ↔ active from current effective interval.
+    /// Keep the timed stream alive and label the current ladder step.
     func applyTier(sample: Bool) {
         guard AppPrefs.shared.trackingEnabled, hasAnyLocationPermission else { return }
         let effective = AppPrefs.shared.effectiveIntervalSeconds
-        let wantActive = effective <= Self.activeTierCeilingSeconds
-        if wantActive {
-            enterActiveTier()
-        } else {
-            enterIdleTier()
-        }
+        tier = effective <= Self.activeTierCeilingSeconds ? .active : .idle
+        startTimedUpdates()
         if sample {
             sampleNow()
         }
@@ -196,42 +189,17 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         }
     }
 
-    private func enterActiveTier() {
-        tier = .active
+    /// Android samples on a clock, including while sitting still. A distance
+    /// filter or auto-pause would skip those checks on iOS.
+    private func startTimedUpdates() {
         stopAccuracyBurst(saveBest: false)
         continuousActive = true
-        manager.desiredAccuracy = foregroundSession
-            ? kCLLocationAccuracyNearestTenMeters
-            : kCLLocationAccuracyHundredMeters
-        // A 40 m filter plus auto-pause stops callbacks while the phone sits still.
-        manager.distanceFilter = foregroundSession ? kCLDistanceFilterNone : 40
-        manager.pausesLocationUpdatesAutomatically = !foregroundSession
-        manager.activityType = foregroundSession ? .other : .automotiveNavigation
-        // Do not show the blue system location bar while tracking in background.
-        manager.showsBackgroundLocationIndicator = false
-        startUpdates()
-    }
-
-    private func enterIdleTier() {
-        tier = .idle
-        if foregroundSession {
-            // Open app must keep receiving fixes, including Wi-Fi / cell fixes indoors.
-            stopAccuracyBurst(saveBest: false)
-            continuousActive = true
-            manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
-            manager.distanceFilter = kCLDistanceFilterNone
-            manager.pausesLocationUpdatesAutomatically = false
-            manager.activityType = .other
-            manager.showsBackgroundLocationIndicator = false
-            startUpdates()
-            return
-        }
-        stopContinuousUpdates()
-        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         manager.distanceFilter = kCLDistanceFilterNone
-        manager.pausesLocationUpdatesAutomatically = true
+        manager.pausesLocationUpdatesAutomatically = false
         manager.activityType = .other
         manager.showsBackgroundLocationIndicator = false
+        startUpdates()
     }
 
     private func startUpdates() {
@@ -398,7 +366,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         // and the open app stops recording after the cached fix.
         let fresh = locations.filter { LocationFixPolicy.isFresh($0) && LocationFixPolicy.isUsable($0) }
         guard let location = fresh.last else {
-            if foregroundSession, foregroundStreamStalled() {
+            if foregroundStreamStalled() {
                 restartUpdates()
             }
             return
@@ -444,10 +412,9 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func locationManagerDidPauseLocationUpdates(_ manager: CLLocationManager) {
-        // Auto-pause while stationary in background — good for battery.
-        // Foreground keeps pauses disabled so a still phone still records.
-        if foregroundSession {
-            startUpdates()
+        // A paused stream skips the Android-style interval while sitting still.
+        if AppPrefs.shared.trackingEnabled, hasAnyLocationPermission {
+            startTimedUpdates()
         }
     }
 
@@ -464,8 +431,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         if accuracyBurstActive {
             stopAccuracyBurst(saveBest: true)
         }
-        if foregroundSession, AppPrefs.shared.trackingEnabled, hasAnyLocationPermission {
-            startUpdates()
+        if AppPrefs.shared.trackingEnabled, hasAnyLocationPermission {
+            startTimedUpdates()
         }
     }
 }

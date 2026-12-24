@@ -75,7 +75,7 @@ struct SettingsView: View {
                     AppPrefs.shared.intervalSeconds = newValue
                     LocationTracker.shared.applyTier(sample: true)
                 }
-                Text("Taban aralık. Otomatik kademe: hareket edince ~10 sn’ye iner, oturunca kademeli kabalaşır (Android ladder). Idle iken arka plan SLC (~500 m) + kısa GPS.")
+                Text("Taban aralık. Otomatik kademe Android ile aynı: hareket edince ~10 sn’ye iner, oturunca kademeli kabalaşır. Arka planda da bu aralıkla nokta alınır.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }
@@ -202,9 +202,9 @@ struct SettingsView: View {
 
             Section("Arka plan / yeniden başlatma") {
                 Text("""
-                Çalışır (Günlük mod + “Her Zaman” — otomatik kademeli GPS):
-                • Durunca: SLC + kısa GPS (pil düşük).
-                • Hareket / CoreMotion: aralık ~10 sn’ye iner, hafif sürekli GPS; oturunca ladder kabalaşır.
+                Çalışır (Günlük mod + “Her Zaman” — Android ile aynı aralık):
+                • Hareket edince aralık ~10 sn’ye iner.
+                • Oturunca aralık kademeli kabalaşır; süre dolunca yine nokta alınır.
                 • Telefonu yeniden başlatıp kilidi bir kez açınca iOS DayAtlas’ı sessizce uyandırabilir.
 
                 Çalışmaz (Apple kuralı — kodla aşılamaz, myTracks da aynı):
