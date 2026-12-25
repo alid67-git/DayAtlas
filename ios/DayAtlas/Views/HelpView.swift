@@ -23,6 +23,7 @@ struct HelpView: View {
 
         Arka plan / reboot / kapatma
         • Home’a dönmek: aynı aralıkla kayıt sürer (“Her Zaman” gerekir). Durum yalnızca uygulamadayken görünür (Island / mavi çubuk yok).
+        • iOS uygulamayı bellek için durdurursa sonraki konum olayı kaydı arka planda sürdürür. Ekran ve uygulama değiştirici kartı açılmaz.
         • Yeniden başlatma: kilidi bir kez açın; günlük mod açıksa iOS uygulamayı konum olayıyla yeniden başlatabilir.
         • Yukarı kaydırarak kapatmak: Apple yeniden başlatmaz — elle açın (myTracks ile aynı).
         • Son kullanılanlarda gizleme: yalnızca Android’de var; iOS’ta mümkün değil.
