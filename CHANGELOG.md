@@ -1,5 +1,11 @@
 # Changelog
 
+## iOS 0.5.16 — 2026-12-25
+
+- **Değiştiriciden kapatma:** Günlük mod açıkken DayAtlas’ı yukarı kaydırıp
+  kapatsanız da son kayıttan yaklaşık 200 m uzaklaşınca kayıt arka planda
+  yeniden başlar. Ekran açılmaz. Sonra nokta aralığı yine Android ile aynıdır.
+
 ## iOS 0.5.15 — 2026-12-25
 
 - **Sessiz uyanış:** iOS DayAtlas’ı bellek için durdurunca sonraki konum

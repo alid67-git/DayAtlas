@@ -23,7 +23,7 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 | Arka plan | Foreground service + AlarmManager | Sürekli konum güncellemesi + aynı aralık merdiveni |
 | Ön plan örnekleme | Aynı zamanlayıcı | Aynı aralık, açık uygulamada sürekli güncelleme |
 | Reboot sonrası devam | `BOOT_COMPLETED` (OEM izin verirse) | SLC uyanma (Always + kilit aç + force-quit yok) |
-| Force-quit | OEM’e göre değişir | Yeniden başlamaz — elle aç |
+| Force-quit | OEM’e göre değişir | Son kayıttan ~200 m çıkınca arka planda yeniden başlar |
 
 ## Arka plan / reboot / force-quit / Recents — gerçek kısıtlar
 
@@ -32,7 +32,7 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 | Home’a dönmek (kart duruyor) | Çalışır — aynı aralık + **Her Zaman** |
 | iOS bellek için durdurursa | Sonraki konum olayı uygulamayı arka planda açar; ekran ve değiştirici kartı gerekmez |
 | Yeniden başlatma | Çalışabilir — Always + kilidi bir kez aç + force-quit yok |
-| Yukarı kaydırıp kapatmak | **Çalışmaz** — Apple force-quit sonrası konumla yeniden başlatmaz (myTracks da böyle) |
+| Yukarı kaydırıp kapatmak | Günlük mod açıksa son kayıttan ~200 m uzaklaşınca kayıt arka planda sürer |
 | Son kullanılanlarda gizle (Android RecentsHider) | **Yok** — iOS public API vermez; UI’yi öldürmek kaydı bozar |
 
 Kayıt açıkken konum güncellemesi açık kalır; nokta sıklığı Android’deki

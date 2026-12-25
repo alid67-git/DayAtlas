@@ -208,8 +208,9 @@ struct SettingsView: View {
                 • Telefonu yeniden başlatıp kilidi bir kez açınca iOS DayAtlas’ı sessizce uyandırabilir.
                 • iOS uygulamayı bellek için durdurursa sonraki konum olayı kaydı sürdürür. Değiştiricide kart görünmeyebilir.
 
-                Çalışmaz (Apple kuralı — kodla aşılamaz, myTracks da aynı):
-                • Uygulama değiştiricide yukarı kaydırıp kapatmak (force-quit): iOS konum için bir daha başlatmaz; uygulamayı elle bir kez açın.
+                • Uygulama değiştiricide yukarı kaydırıp kapatmak: günlük mod açıksa son kayıttan yaklaşık 200 m uzaklaşınca kayıt arka planda yeniden başlar.
+
+                Çalışmaz:
                 • Android’deki gibi “son kullanılanlarda gizle”: iOS üçüncü parti uygulamalara bunu vermez. Gizlemeye çalışmak uygulamayı öldürmek olur ve arka plan kaydı bozulur.
 
                 İpucu: Kartı görmek normaldir; kapatmayın, sadece Home’a dönün.
