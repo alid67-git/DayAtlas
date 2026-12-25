@@ -13,6 +13,9 @@ enum LocationFixPolicy {
     static let staleAfterSeconds: TimeInterval = 180
     /// A burst may stop early once accuracy is this good.
     static let burstGoodAccuracyM = 65.0
+    /// On a silent location relaunch the cached fix can be older than a live
+    /// stream sample. Yesterday's coordinate still stays out.
+    static let relaunchStaleAfterSeconds: TimeInterval = 15 * 60
 
     static func isFresh(_ location: CLLocation, now: Date = Date()) -> Bool {
         now.timeIntervalSince(location.timestamp) <= staleAfterSeconds
@@ -21,6 +24,17 @@ enum LocationFixPolicy {
     static func isUsable(_ location: CLLocation) -> Bool {
         location.horizontalAccuracy >= 0
     }
+
+    static func isAcceptableOnRelaunch(
+        _ location: CLLocation,
+        now: Date = Date(),
+        calendar: Calendar = .current,
+    ) -> Bool {
+        guard isUsable(location) else { return false }
+        let age = now.timeIntervalSince(location.timestamp)
+        guard age >= -60, age <= relaunchStaleAfterSeconds else { return false }
+        return calendar.isDate(location.timestamp, inSameDayAs: now)
+    }
 }
 
 /// Timed GPS like Android: while recording, keep updates running in the
@@ -28,7 +42,10 @@ enum LocationFixPolicy {
 /// interval (10 s while moving, coarsening up to the settings base / 5 min
 /// while sitting). Significant-location changes stay on as a wake backup.
 ///
-/// Force-quit still stops relaunch until the user opens the app.
+/// If iOS stops the app to reclaim memory, a significant location change
+/// relaunches it in the background. The screen stays closed, so the app
+/// switcher does not show a card. Force-quit still stops relaunch until
+/// the user opens the app.
 final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = LocationTracker()
 
@@ -60,6 +77,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     private var lastDeliveryAt: Date?
     private var updatesStartedAt: Date?
     private var lastErrorText: String?
+    private var relaunchTask: UIBackgroundTaskIdentifier = .invalid
+    private var relaunchSavePending = false
 
     override init() {
         authorizationStatus = manager.authorizationStatus
@@ -123,6 +142,20 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         RecordingLiveActivity.startOrUpdate()
         if foregroundSession || UIApplication.shared.applicationState == .active {
             startForegroundTimer()
+        }
+    }
+
+    /// iOS woke the app for a location event. Keep the process alive long
+    /// enough to save that fix and restart the timed stream. No screen opens.
+    func handleLocationRelaunch() {
+        beginRelaunchTask()
+        relaunchSavePending = true
+        resume()
+        if let cached = manager.location, LocationFixPolicy.isAcceptableOnRelaunch(cached) {
+            acceptAndSave(cached, relaunch: true)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in
+            self?.finishRelaunchTask()
         }
     }
 
@@ -287,15 +320,36 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         return true
     }
 
-    private func acceptAndSave(_ location: CLLocation) {
-        guard LocationFixPolicy.isFresh(location), LocationFixPolicy.isUsable(location) else { return }
+    private func acceptAndSave(_ location: CLLocation, relaunch: Bool = false) {
+        let acceptable = relaunch
+            ? LocationFixPolicy.isAcceptableOnRelaunch(location)
+            : LocationFixPolicy.isFresh(location) && LocationFixPolicy.isUsable(location)
+        guard acceptable else { return }
         lastErrorText = nil
         if shouldAccept(location) {
             save(location)
         } else {
             RecordingLiveActivity.startOrUpdate()
         }
+        if relaunchSavePending {
+            finishRelaunchTask()
+        }
         refreshStatusHint()
+    }
+
+    private func beginRelaunchTask() {
+        finishRelaunchTask()
+        relaunchSavePending = true
+        relaunchTask = UIApplication.shared.beginBackgroundTask(withName: "DayAtlas.relaunch") { [weak self] in
+            self?.finishRelaunchTask()
+        }
+    }
+
+    private func finishRelaunchTask() {
+        relaunchSavePending = false
+        guard relaunchTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(relaunchTask)
+        relaunchTask = .invalid
     }
 
     private func save(_ location: CLLocation) {
@@ -364,7 +418,12 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         // A stale callback must not count as a live stream. Otherwise the
         // foreground watchdog thinks updates are flowing and never restarts,
         // and the open app stops recording after the cached fix.
-        let fresh = locations.filter { LocationFixPolicy.isFresh($0) && LocationFixPolicy.isUsable($0) }
+        let fresh = locations.filter { location in
+            if relaunchSavePending {
+                return LocationFixPolicy.isAcceptableOnRelaunch(location)
+            }
+            return LocationFixPolicy.isFresh(location) && LocationFixPolicy.isUsable(location)
+        }
         guard let location = fresh.last else {
             if foregroundStreamStalled() {
                 restartUpdates()
@@ -387,14 +446,14 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
             }
             if location.horizontalAccuracy > 0,
                location.horizontalAccuracy <= LocationFixPolicy.burstGoodAccuracyM {
-                acceptAndSave(location)
+                acceptAndSave(location, relaunch: relaunchSavePending)
                 stopAccuracyBurst(saveBest: false)
             }
             return
         }
 
         if continuousActive {
-            acceptAndSave(location)
+            acceptAndSave(location, relaunch: relaunchSavePending)
             return
         }
 
@@ -408,7 +467,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
             }
             return
         }
-        acceptAndSave(location)
+        acceptAndSave(location, relaunch: relaunchSavePending)
     }
 
     func locationManagerDidPauseLocationUpdates(_ manager: CLLocationManager) {

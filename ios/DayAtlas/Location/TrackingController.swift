@@ -9,10 +9,12 @@ enum TrackingController {
             prefs.trackingEnabled = true
         }
         // Location-keyed relaunches must re-arm SLC even if UI never appears.
-        if prefs.trackingEnabled || launchedFromLocation {
-            if launchedFromLocation {
-                prefs.trackingEnabled = true
-            }
+        if launchedFromLocation {
+            prefs.trackingEnabled = true
+            LocationTracker.shared.handleLocationRelaunch()
+            return
+        }
+        if prefs.trackingEnabled {
             LocationTracker.shared.resume()
         }
     }

@@ -1,5 +1,11 @@
 # Changelog
 
+## iOS 0.5.15 — 2026-12-25
+
+- **Sessiz uyanış:** iOS DayAtlas’ı bellek için durdurunca sonraki konum
+  olayı uygulamayı arka planda yeniden başlatır. Ekran açılmaz, kayıt sürer.
+  Nokta aralığı Android ile aynı kalır.
+
 ## iOS 0.5.14 — 2026-12-24
 
 - **GPS aralığı:** iPhone, Android ile aynı zamanlı örneklemeyi kullanır.

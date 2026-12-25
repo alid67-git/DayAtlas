@@ -30,6 +30,7 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 | Senaryo | Durum |
 | --- | --- |
 | Home’a dönmek (kart duruyor) | Çalışır — aynı aralık + **Her Zaman** |
+| iOS bellek için durdurursa | Sonraki konum olayı uygulamayı arka planda açar; ekran ve değiştirici kartı gerekmez |
 | Yeniden başlatma | Çalışabilir — Always + kilidi bir kez aç + force-quit yok |
 | Yukarı kaydırıp kapatmak | **Çalışmaz** — Apple force-quit sonrası konumla yeniden başlatmaz (myTracks da böyle) |
 | Son kullanılanlarda gizle (Android RecentsHider) | **Yok** — iOS public API vermez; UI’yi öldürmek kaydı bozar |

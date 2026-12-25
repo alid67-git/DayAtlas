@@ -206,6 +206,7 @@ struct SettingsView: View {
                 • Hareket edince aralık ~10 sn’ye iner.
                 • Oturunca aralık kademeli kabalaşır; süre dolunca yine nokta alınır.
                 • Telefonu yeniden başlatıp kilidi bir kez açınca iOS DayAtlas’ı sessizce uyandırabilir.
+                • iOS uygulamayı bellek için durdurursa sonraki konum olayı kaydı sürdürür. Değiştiricide kart görünmeyebilir.
 
                 Çalışmaz (Apple kuralı — kodla aşılamaz, myTracks da aynı):
                 • Uygulama değiştiricide yukarı kaydırıp kapatmak (force-quit): iOS konum için bir daha başlatmaz; uygulamayı elle bir kez açın.
