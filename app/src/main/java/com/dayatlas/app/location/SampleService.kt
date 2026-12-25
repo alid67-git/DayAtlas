@@ -84,6 +84,7 @@ class SampleService : Service() {
                     location.latitude,
                     location.longitude,
                 )
+                WakeRegion.arm(applicationContext, prefs)
                 val result = runCatching { DayStore(applicationContext).append(location) }.getOrNull()
                 if (result != null && result.wrote) {
                     val now = System.currentTimeMillis()

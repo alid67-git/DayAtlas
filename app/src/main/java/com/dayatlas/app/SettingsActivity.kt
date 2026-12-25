@@ -290,33 +290,13 @@ class SettingsActivity : DayAtlasActivity() {
     }
 
     private fun setupIntervalDropdown() {
-        val options = listOf(
-            10 to getString(R.string.interval_10s),
-            20 to getString(R.string.interval_20s),
-            30 to getString(R.string.interval_30s),
-            60 to getString(R.string.interval_1),
-            180 to getString(R.string.interval_3),
-            300 to getString(R.string.interval_5),
+        val label = getString(R.string.interval_1)
+        binding.intervalDropdown.setAdapter(
+            ArrayAdapter(this, android.R.layout.simple_list_item_1, listOf(label)),
         )
-        val labels = options.map { it.second }
-        val adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)
-        binding.intervalDropdown.setAdapter(adapter)
-        val seconds = prefs.intervalSeconds.let { sec ->
-            if (sec in options.map { it.first }) sec else AppPrefs.DEFAULT_INTERVAL_SECONDS
-        }
-        val current = options.first { it.first == seconds }
-        binding.intervalDropdown.setText(current.second, false)
-        binding.gpsRateLabel.text = getString(R.string.gps_check_rate, current.second)
-        binding.intervalDropdown.setOnItemClickListener { _, _, position, _ ->
-            val chosen = options[position].first
-            prefs.intervalSeconds = chosen
-            prefs.resetStationaryBackoff()
-            if (prefs.trackingEnabled || prefs.dailyMode) {
-                TrackingController.start(this, prefs, sampleSoon = false)
-            }
-            binding.gpsRateLabel.text =
-                getString(R.string.gps_check_rate, options[position].second)
-        }
+        binding.intervalDropdown.setText(label, false)
+        binding.intervalDropdown.isEnabled = false
+        binding.gpsRateLabel.text = getString(R.string.gps_check_rate, AppPrefs.DEFAULT_INTERVAL_SECONDS)
     }
 
     private fun refreshOwnerUsageUi() {

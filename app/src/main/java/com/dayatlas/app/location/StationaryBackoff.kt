@@ -51,8 +51,7 @@ object StationaryBackoff {
      */
     const val GPS_WARM_CEILING_SECONDS = 60
 
-    fun keepsGpsWarm(effectiveIntervalSeconds: Int): Boolean =
-        effectiveIntervalSeconds <= GPS_WARM_CEILING_SECONDS
+    fun keepsGpsWarm(effectiveIntervalSeconds: Int): Boolean = false
 
     /**
      * When true (default), [recordSample] steps the effective interval
@@ -104,16 +103,7 @@ object StationaryBackoff {
      * movement; a false alarm only costs a short fine-grained burst.
      */
     fun speedUpForSuspectedMotion(prefs: AppPrefs) {
-        val motion = motionIntervalSeconds(prefs.intervalSeconds)
-        val state = read(prefs)
-        if (state.effectiveIntervalSeconds <= motion) return
-        write(
-            prefs,
-            state.copy(
-                effectiveIntervalSeconds = motion,
-                stationaryStreak = 0,
-            ),
-        )
+        // Interval stays 60 s. Motion does not request an earlier sample.
     }
 
     fun reset(userBaseSeconds: Int): State {
@@ -153,8 +143,7 @@ object StationaryBackoff {
         allowed: IntArray = AppPrefs.ALLOWED_INTERVAL_SECONDS,
         coarseningEnabled: Boolean = true,
     ): State {
-        val base = clampToAllowed(userBaseSeconds, allowed)
-        val motion = motionIntervalSeconds(userBaseSeconds, allowed)
+        val base = AppPrefs.DEFAULT_INTERVAL_SECONDS
         val prevLat = state.lastLat
         val prevLon = state.lastLon
         if (prevLat == null || prevLon == null) {
@@ -167,68 +156,14 @@ object StationaryBackoff {
             )
         }
 
-        val distance = Geo.haversineMeters(prevLat, prevLon, lat, lon)
-        var effective = clampToAllowed(state.effectiveIntervalSeconds, allowed)
-        val coarseCap = coarseCapFor(base)
-        if (effective > coarseCap) effective = coarseCap
-
-        if (distance > TOLERANCE_METERS) {
-            val moveStreak = state.movingStreak + 1
-            if (moveStreak < MOVEMENT_STREAK_TO_RESET) {
-                // Tentative departure: tip to motion rate immediately so the
-                // *next* alarm is not stuck at 3–5 min, but keep the anchor
-                // until a second off-circle fix confirms real movement.
-                return State(
-                    effectiveIntervalSeconds = motion,
-                    stationaryStreak = 0,
-                    lastLat = prevLat,
-                    lastLon = prevLon,
-                    movingStreak = moveStreak,
-                )
-            }
-            // Confirmed departure — new anchor, stay on the motion rate.
-            return State(
-                effectiveIntervalSeconds = motion,
-                stationaryStreak = 0,
-                lastLat = lat,
-                lastLon = lon,
-                movingStreak = 0,
-            )
-        }
-
-        val streak = state.stationaryStreak + 1
-        if (streak < STREAK_TO_STEP) {
-            return State(
-                effectiveIntervalSeconds = effective,
-                stationaryStreak = streak,
-                lastLat = prevLat,
-                lastLon = prevLon,
-                movingStreak = 0,
-            )
-        }
-
-        val nextRaw = if (coarseningEnabled) nextCoarser(effective, allowed) else null
-        val next = nextRaw?.coerceAtMost(coarseCap)
-        return if (next != null && next > effective) {
-            // Floor at the user Settings base once coarsening past the
-            // motion burst — don't linger at 10/20 s while parked if the
-            // user asked for 1–5 min at rest.
-            State(
-                effectiveIntervalSeconds = next.coerceAtLeast(base),
-                stationaryStreak = 0,
-                lastLat = prevLat,
-                lastLon = prevLon,
-                movingStreak = 0,
-            )
-        } else {
-            State(
-                effectiveIntervalSeconds = effective.coerceAtLeast(base),
-                stationaryStreak = 0,
-                lastLat = prevLat,
-                lastLon = prevLon,
-                movingStreak = 0,
-            )
-        }
+        val moved = Geo.haversineMeters(prevLat, prevLon, lat, lon) > TOLERANCE_METERS
+        return State(
+            effectiveIntervalSeconds = base,
+            stationaryStreak = 0,
+            lastLat = if (moved) lat else prevLat,
+            lastLon = if (moved) lon else prevLon,
+            movingStreak = 0,
+        )
     }
 
     fun nextCoarser(currentSeconds: Int, allowed: IntArray = AppPrefs.ALLOWED_INTERVAL_SECONDS): Int? {

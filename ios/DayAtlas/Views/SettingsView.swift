@@ -63,19 +63,8 @@ struct SettingsView: View {
             }
 
             Section(L10n.t("interval")) {
-                Picker("Saniye", selection: $interval) {
-                    Text("10 sn").tag(10)
-                    Text("20 sn").tag(20)
-                    Text("30 sn").tag(30)
-                    Text("1 dk").tag(60)
-                    Text("3 dk").tag(180)
-                    Text("5 dk").tag(300)
-                }
-                .onChange(of: interval) { newValue in
-                    AppPrefs.shared.intervalSeconds = newValue
-                    LocationTracker.shared.applyTier(sample: true)
-                }
-                Text("Taban aralık. Otomatik kademe Android ile aynı: hareket edince ~10 sn’ye iner, oturunca kademeli kabalaşır. Aralık 3 veya 5 dakikaya çıkınca GPS kapanır.")
+                Text("1 dk")
+                Text("Aralık her zaman 60 saniye. GPS yalnızca bu anda kısa süre açılır, nokta yazılır, sonra kapanır.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }

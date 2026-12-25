@@ -1,5 +1,13 @@
 # Changelog
 
+## iOS 0.5.19 / 1.1.49 — 2026-12-26
+
+- **Çember birincil:** 200 m çemberden çıkınca GPS kısa süre açılır, nokta yazılır, kapanır. Çember kurulamazsa 60 saniyelik zamanlayıcı yedek kalır. Android açılışta çemberi yeniden kurar.
+
+## iOS 0.5.18 / 1.1.48 — 2026-12-26
+
+- **Sabit aralık:** Kayıt aralığı her koşulda 60 saniye. Hareket merdiveni yok. Her örnekte GPS kısa süre açılır, nokta yazılır, sonra kapanır.
+
 ## iOS 0.5.17 / 1.1.47 — 2026-12-26
 
 - **GPS ve aralık:** Kayıt aralığı 3 veya 5 dakikaya çıkınca iPhone GPS akışını kapatır. Aralık 10–60 sn iken akış açık kalır. Hareket aralığı yeniden kısaltınca GPS açılır. Android zaten her örnekte GPS’i bir kez açıp kapatır; 3 ve 5 dakikalık beklemede dinleyici bırakılmaz.

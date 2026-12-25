@@ -4,9 +4,9 @@ import Foundation
 final class AppPrefs {
     static let shared = AppPrefs()
 
-    /// Matches Android ALLOWED_INTERVAL_SECONDS (10…300).
-    static let allowedIntervalSeconds = [10, 20, 30, 60, 180, 300]
-    static let defaultIntervalSeconds = 30
+    /// Recording interval is fixed. Motion no longer shortens or lengthens it.
+    static let allowedIntervalSeconds = [60]
+    static let defaultIntervalSeconds = 60
 
     private let defaults = UserDefaults.standard
 
@@ -47,51 +47,14 @@ final class AppPrefs {
     }
 
     var intervalSeconds: Int {
-        get {
-            if defaults.object(forKey: Keys.intervalSeconds) != nil {
-                let raw = defaults.integer(forKey: Keys.intervalSeconds)
-                return Self.allowedIntervalSeconds.contains(raw) ? raw : Self.defaultIntervalSeconds
-            }
-            if defaults.object(forKey: Keys.intervalLegacy) != nil {
-                let legacy = defaults.integer(forKey: Keys.intervalLegacy)
-                let migrated: Int
-                switch legacy {
-                case 3, 4: migrated = 180
-                case 5: migrated = 300
-                default: migrated = Self.defaultIntervalSeconds
-                }
-                defaults.set(migrated, forKey: Keys.intervalSeconds)
-                defaults.removeObject(forKey: Keys.intervalLegacy)
-                return migrated
-            }
-            return Self.defaultIntervalSeconds
-        }
-        set {
-            let clamped = Self.allowedIntervalSeconds.contains(newValue)
-                ? newValue : Self.defaultIntervalSeconds
-            defaults.set(clamped, forKey: Keys.intervalSeconds)
-            defaults.removeObject(forKey: Keys.intervalLegacy)
-            resetStationaryBackoff()
-        }
+        get { Self.defaultIntervalSeconds }
+        set { defaults.set(Self.defaultIntervalSeconds, forKey: Keys.intervalSeconds) }
     }
 
-    /// Adaptive interval (Android effectiveIntervalSeconds). Starts at base;
-    /// coarsens while still, drops to motion floor while moving.
+    /// Always the fixed 60 s recording interval.
     var effectiveIntervalSeconds: Int {
-        get {
-            let base = intervalSeconds
-            guard defaults.object(forKey: Keys.effectiveIntervalSeconds) != nil else { return base }
-            let raw = defaults.integer(forKey: Keys.effectiveIntervalSeconds)
-            let clamped = Self.allowedIntervalSeconds.contains(raw) ? raw : base
-            let coarseCap = max(base, StationaryBackoff.maxBackoffIntervalSeconds)
-            return min(max(clamped, base), coarseCap)
-        }
-        set {
-            let base = intervalSeconds
-            let clamped = Self.allowedIntervalSeconds.contains(newValue) ? newValue : base
-            let coarseCap = max(base, StationaryBackoff.maxBackoffIntervalSeconds)
-            defaults.set(min(max(clamped, base), coarseCap), forKey: Keys.effectiveIntervalSeconds)
-        }
+        get { Self.defaultIntervalSeconds }
+        set { defaults.set(Self.defaultIntervalSeconds, forKey: Keys.effectiveIntervalSeconds) }
     }
 
     var stationaryStreak: Int {

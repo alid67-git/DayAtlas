@@ -118,6 +118,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".location.ProximityReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".update.UpdateCheckReceiver"
             android:exported="false"
             android:enabled="true" />

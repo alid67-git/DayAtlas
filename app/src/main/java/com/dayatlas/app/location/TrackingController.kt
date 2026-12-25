@@ -11,6 +11,7 @@ object TrackingController {
         if (prefs.trackingEnabled) {
             SampleScheduler.ensureScheduled(context, prefs)
             MotionWakeTrigger.register(context)
+            WakeRegion.arm(context, prefs)
         }
     }
 
@@ -36,6 +37,7 @@ object TrackingController {
             SampleScheduler.ensureScheduled(context, prefs)
         }
         MotionWakeTrigger.register(context)
+        WakeRegion.arm(context, prefs)
     }
 
     fun stop(context: Context, prefs: AppPrefs = AppPrefs(context)) {
@@ -43,6 +45,7 @@ object TrackingController {
         prefs.resetStationaryBackoff()
         SampleScheduler.cancel(context)
         MotionWakeTrigger.unregister(context)
+        WakeRegion.stop(context, prefs)
     }
 
     fun setDailyMode(context: Context, enabled: Boolean, prefs: AppPrefs = AppPrefs(context)) {
