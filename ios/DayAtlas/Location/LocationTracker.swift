@@ -56,15 +56,16 @@ enum LocationFixPolicy {
     }
 }
 
-/// Timed GPS like Android: while recording, keep updates running in the
-/// foreground and in the background. Save spacing follows the same adaptive
-/// interval (10 s while moving, coarsening up to the settings base / 5 min
-/// while sitting). Significant-location changes stay on as a wake backup.
+/// Timed GPS like Android. Save spacing follows the adaptive interval
+/// (10 s while moving, coarsening up to the settings base / 5 min while
+/// sitting). While that interval is short or medium, the GPS stream stays
+/// on. At 3 min and 5 min the stream turns off and the next fix is taken
+/// on the interval, or sooner if motion or a significant location change
+/// arrives. Significant-location changes stay on as a wake backup.
 ///
 /// If iOS stops the app, or the user closes it from the app switcher,
 /// leaving the last recorded area relaunches DayAtlas in the background.
-/// The screen stays closed, so the switcher does not show a card. Timed
-/// GPS then continues at the Android interval.
+/// The screen stays closed, so the switcher does not show a card.
 final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = LocationTracker()
 
@@ -86,6 +87,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     private let manager = CLLocationManager()
     private var foregroundTimer: Timer?
+    private var idleSampleTimer: Timer?
     private var accuracyBurstActive = false
     private var accuracyBurstGeneration = 0
     private var bestBurstLocation: CLLocation?
@@ -182,6 +184,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     func pause() {
         stopAccuracyBurst(saveBest: false)
         stopContinuousUpdates()
+        stopIdleSampleTimer()
         manager.stopMonitoringSignificantLocationChanges()
         stopWakeRegion()
         MotionActivityMonitor.shared.stop()
@@ -229,17 +232,28 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         applyTier(sample: true)
     }
 
-    /// Keep the timed stream alive and label the current ladder step.
+    /// Keep GPS on for a short or medium interval. A long sit turns the
+    /// stream off until the next timed sample or a motion wake.
     func applyTier(sample: Bool) {
         guard AppPrefs.shared.trackingEnabled, hasAnyLocationPermission else { return }
         let effective = AppPrefs.shared.effectiveIntervalSeconds
         tier = effective <= Self.activeTierCeilingSeconds ? .active : .idle
-        startTimedUpdates()
-        if sample {
-            sampleNow()
-        }
-        if foregroundSession || UIApplication.shared.applicationState == .active {
-            startForegroundTimer()
+        if StationaryBackoff.keepsGpsWarm(effective) {
+            stopIdleSampleTimer()
+            startTimedUpdates()
+            if sample {
+                sampleNow()
+            }
+            if foregroundSession || UIApplication.shared.applicationState == .active {
+                startForegroundTimer()
+            }
+        } else {
+            stopForegroundTimer()
+            stopContinuousUpdates()
+            startIdleSampleTimer(after: TimeInterval(effective))
+            if sample {
+                sampleNow()
+            }
         }
     }
 
@@ -254,6 +268,20 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         manager.activityType = .other
         manager.showsBackgroundLocationIndicator = false
         startUpdates()
+    }
+
+    private func startIdleSampleTimer(after seconds: TimeInterval) {
+        stopIdleSampleTimer()
+        idleSampleTimer = Timer.scheduledTimer(withTimeInterval: max(seconds, 1), repeats: false) { [weak self] _ in
+            guard let self else { return }
+            guard AppPrefs.shared.trackingEnabled else { return }
+            self.sampleNow()
+        }
+    }
+
+    private func stopIdleSampleTimer() {
+        idleSampleTimer?.invalidate()
+        idleSampleTimer = nil
     }
 
     private func startUpdates() {
@@ -345,12 +373,16 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         let acceptable = relaunch
             ? LocationFixPolicy.isAcceptableOnRelaunch(location)
             : LocationFixPolicy.isFresh(location) && LocationFixPolicy.isUsable(location)
-        guard acceptable else { return }
+        guard acceptable else {
+            rescheduleIdleSampleIfNeeded()
+            return
+        }
         lastErrorText = nil
         if shouldAccept(location) {
             save(location)
         } else {
             RecordingLiveActivity.startOrUpdate()
+            rescheduleIdleSampleIfNeeded()
         }
         if relaunchSavePending {
             finishRelaunchTask()
@@ -532,8 +564,11 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func locationManagerDidPauseLocationUpdates(_ manager: CLLocationManager) {
-        // A paused stream skips the Android-style interval while sitting still.
-        if AppPrefs.shared.trackingEnabled, hasAnyLocationPermission {
+        // A paused stream skips the Android-style interval while the ladder
+        // still wants GPS on. A long sit leaves the stream off.
+        if AppPrefs.shared.trackingEnabled,
+           hasAnyLocationPermission,
+           StationaryBackoff.keepsGpsWarm(AppPrefs.shared.effectiveIntervalSeconds) {
             startTimedUpdates()
         }
     }
@@ -552,7 +587,14 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
             stopAccuracyBurst(saveBest: true)
         }
         if AppPrefs.shared.trackingEnabled, hasAnyLocationPermission {
-            startTimedUpdates()
+            applyTier(sample: false)
         }
+    }
+
+    private func rescheduleIdleSampleIfNeeded() {
+        guard AppPrefs.shared.trackingEnabled else { return }
+        let effective = AppPrefs.shared.effectiveIntervalSeconds
+        guard !StationaryBackoff.keepsGpsWarm(effective) else { return }
+        startIdleSampleTimer(after: TimeInterval(effective))
     }
 }

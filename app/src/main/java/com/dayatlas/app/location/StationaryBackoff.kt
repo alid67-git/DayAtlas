@@ -46,6 +46,15 @@ object StationaryBackoff {
     const val MAX_BACKOFF_INTERVAL_SECONDS = 300
 
     /**
+     * At or below this effective interval the next sample stays on the short
+     * or medium cadence. 3 min and 5 min waits leave GPS off between samples.
+     */
+    const val GPS_WARM_CEILING_SECONDS = 60
+
+    fun keepsGpsWarm(effectiveIntervalSeconds: Int): Boolean =
+        effectiveIntervalSeconds <= GPS_WARM_CEILING_SECONDS
+
+    /**
      * When true (default), [recordSample] steps the effective interval
      * coarser while you sit still. Kept as a flag so a future diagnostic
      * build can temporarily freeze the interval without deleting the math.

@@ -349,6 +349,13 @@ final class LocationFixPolicyTests: XCTestCase {
         XCTAssertFalse(LocationFixPolicy.isUsable(location))
     }
 
+    func testGpsStaysWarmOnlyForShortAndMediumIntervals() {
+        XCTAssertTrue(StationaryBackoff.keepsGpsWarm(10))
+        XCTAssertTrue(StationaryBackoff.keepsGpsWarm(60))
+        XCTAssertFalse(StationaryBackoff.keepsGpsWarm(180))
+        XCTAssertFalse(StationaryBackoff.keepsGpsWarm(300))
+    }
+
     func testWakeRegionRecentersOnlyAfterARealMove() {
         let center = CLLocationCoordinate2D(latitude: 41.0, longitude: 29.0)
         let nearby = CLLocationCoordinate2D(latitude: 41.0002, longitude: 29.0)

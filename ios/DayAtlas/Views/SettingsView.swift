@@ -75,7 +75,7 @@ struct SettingsView: View {
                     AppPrefs.shared.intervalSeconds = newValue
                     LocationTracker.shared.applyTier(sample: true)
                 }
-                Text("Taban aralık. Otomatik kademe Android ile aynı: hareket edince ~10 sn’ye iner, oturunca kademeli kabalaşır. Arka planda da bu aralıkla nokta alınır.")
+                Text("Taban aralık. Otomatik kademe Android ile aynı: hareket edince ~10 sn’ye iner, oturunca kademeli kabalaşır. Aralık 3 veya 5 dakikaya çıkınca GPS kapanır.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }

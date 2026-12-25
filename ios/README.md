@@ -35,9 +35,9 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 | Yukarı kaydırıp kapatmak | Günlük mod açıksa son kayıttan ~200 m uzaklaşınca kayıt arka planda sürer |
 | Son kullanılanlarda gizle (Android RecentsHider) | **Yok** — iOS public API vermez; UI’yi öldürmek kaydı bozar |
 
-Kayıt açıkken konum güncellemesi açık kalır; nokta sıklığı Android’deki
-aralık merdiveniyle aynıdır. Bu, yalnızca ~500 m harekette uyanan eski
-arka plan kipinden daha fazla pil kullanır.
+Kayıt açıkken nokta sıklığı Android’deki aralık merdiveniyle aynıdır.
+Aralık 10–60 sn iken GPS akışı açık kalır. Aralık 3 veya 5 dakikaya
+çıkınca GPS kapanır; hareket veya sıradaki örnek gelince yeniden açılır.
 
 ## CI
 

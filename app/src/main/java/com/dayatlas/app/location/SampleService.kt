@@ -71,6 +71,9 @@ class SampleService : Service() {
         }
 
         val lm = getSystemService(LocationManager::class.java)
+        // GPS stays on only for this one fix, including after the interval
+        // has coarsened to 3 or 5 minutes. The service then stops, GPS closes,
+        // and the next alarm or motion wake asks again.
         // Location callback may arrive on the sampler executor; keep all disk
         // work off the main thread so an open Daily UI cannot ANR.
         LocationSampler.request(lm, io) { location ->
