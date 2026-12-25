@@ -227,5 +227,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">Dernière sauvegarde : %1$s</string>
-    <string name="build_note">Version 1.1.47 — Pendant une longue attente, le GPS s’éteint après l’échantillon.</string>
+    <string name="build_note">Version 1.1.48 — Pendant une longue attente, le GPS s’éteint après l’échantillon.</string>
 </resources>
