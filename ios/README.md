@@ -15,7 +15,7 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 
 0.4.x ile tamamlananlar: PhotoStore UI, dwell + nokta notu (harita dokunuşu), 8 dil, StoreKit paywall kabuğu, Files/iCloud klasör yedek/geri yükleme, SpikeConfirm + TrackHeal + GPS atlama temizleme, örnekleme 10–300 sn, istatistik “Bu ay” + max/aktif/en iyi gün, sürüm changelog. Veri şeması Android JSON ile uyumlu.
 
-**Bilinçli platform farkları (taşınmaz):** Android batarya muafiyeti / OEM autostart / exact alarm; APK otomatik güncelleme; Recents gizleme; istatistik kartı sürükle-sırala / ay çubukları (kozmetik); Usage/OwnerStats. Force-quit sonrası yeniden başlatma yok (myTracks ile aynı Apple kuralı).
+**Bilinçli platform farkları (taşınmaz):** Android batarya muafiyeti / OEM autostart / exact alarm; APK otomatik güncelleme; Recents gizleme; istatistik kartı sürükle-sırala / ay çubukları (kozmetik); Usage/OwnerStats. Değiştiriciden kapatınca kayıt, son noktadan uzaklaşınca arka planda yeniden başlar.
 
 
 | | Android | iOS |
@@ -23,7 +23,7 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 | Arka plan | Foreground service + AlarmManager | Sürekli konum güncellemesi + aynı aralık merdiveni |
 | Ön plan örnekleme | Aynı zamanlayıcı | Aynı aralık, açık uygulamada sürekli güncelleme |
 | Reboot sonrası devam | `BOOT_COMPLETED` (OEM izin verirse) | SLC uyanma (Always + kilit aç + force-quit yok) |
-| Force-quit | OEM’e göre değişir | Yeniden başlamaz — elle aç |
+| Force-quit | OEM’e göre değişir | Son kayıttan ~200 m çıkınca arka planda yeniden başlar |
 
 ## Arka plan / reboot / force-quit / Recents — gerçek kısıtlar
 
@@ -32,7 +32,7 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 | Home’a dönmek (kart duruyor) | Çalışır — aynı aralık + **Her Zaman** |
 | iOS bellek için durdurursa | Sonraki konum olayı uygulamayı arka planda açar; ekran ve değiştirici kartı gerekmez |
 | Yeniden başlatma | Çalışabilir — Always + kilidi bir kez aç + force-quit yok |
-| Yukarı kaydırıp kapatmak | **Çalışmaz** — Apple force-quit sonrası konumla yeniden başlatmaz (myTracks da böyle) |
+| Yukarı kaydırıp kapatmak | Günlük mod açıksa son kayıttan ~200 m uzaklaşınca kayıt arka planda sürer |
 | Son kullanılanlarda gizle (Android RecentsHider) | **Yok** — iOS public API vermez; UI’yi öldürmek kaydı bozar |
 
 Kayıt açıkken konum güncellemesi açık kalır; nokta sıklığı Android’deki
@@ -73,7 +73,7 @@ Xcode açılınca:
 3. Uygulamada Ayarlar → Günlük mod'u açın; sistem önce "Uygulamayı
    kullanırken", ardından "Her Zaman" izni soracak — ikisini de kabul edin.
 4. Kayıt açıkken Home’a dönün; ayarlı aralık dolunca yeni nokta gelir.
-   Reboot: kilidi açın. Force-quit sonrası elle açın.
+   Reboot: kilidi açın. Değiştiriciden kapattıysanız yaklaşık 200 m hareket kaydı yeniden başlatır.
 
 ## Android yedeğini geri yükleme
 

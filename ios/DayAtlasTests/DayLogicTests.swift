@@ -349,6 +349,15 @@ final class LocationFixPolicyTests: XCTestCase {
         XCTAssertFalse(LocationFixPolicy.isUsable(location))
     }
 
+    func testWakeRegionRecentersOnlyAfterARealMove() {
+        let center = CLLocationCoordinate2D(latitude: 41.0, longitude: 29.0)
+        let nearby = CLLocationCoordinate2D(latitude: 41.0002, longitude: 29.0)
+        let farther = CLLocationCoordinate2D(latitude: 41.002, longitude: 29.0)
+        XCTAssertTrue(WakeRegion.shouldRecenter(monitoredCenter: nil, next: center))
+        XCTAssertFalse(WakeRegion.shouldRecenter(monitoredCenter: center, next: nearby))
+        XCTAssertTrue(WakeRegion.shouldRecenter(monitoredCenter: center, next: farther))
+    }
+
     func testRelaunchAcceptsSameDayFixOlderThanLiveWindow() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!

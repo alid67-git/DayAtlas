@@ -6,6 +6,25 @@ extension Notification.Name {
     static let dayAtlasPointSaved = Notification.Name("com.dayatlas.app.POINT_SAVED")
 }
 
+/// Region that wakes DayAtlas after the app is no longer running.
+enum WakeRegion {
+    static let identifier = "dayatlas.wake"
+    /// Leave this circle and iOS can relaunch the app, including after a
+    /// switcher close. Recenter only after a real move so the fence follows.
+    static let radiusMeters: CLLocationDistance = 200
+    static let recenterMeters: CLLocationDistance = 80
+
+    static func shouldRecenter(
+        monitoredCenter: CLLocationCoordinate2D?,
+        next: CLLocationCoordinate2D,
+    ) -> Bool {
+        guard let monitoredCenter else { return true }
+        let from = CLLocation(latitude: monitoredCenter.latitude, longitude: monitoredCenter.longitude)
+        let to = CLLocation(latitude: next.latitude, longitude: next.longitude)
+        return from.distance(from: to) >= recenterMeters
+    }
+}
+
 /// Whether a Core Location fix is fresh enough to record.
 enum LocationFixPolicy {
     /// Cached fixes older than this are ignored so yesterday's coordinate
@@ -42,10 +61,10 @@ enum LocationFixPolicy {
 /// interval (10 s while moving, coarsening up to the settings base / 5 min
 /// while sitting). Significant-location changes stay on as a wake backup.
 ///
-/// If iOS stops the app to reclaim memory, a significant location change
-/// relaunches it in the background. The screen stays closed, so the app
-/// switcher does not show a card. Force-quit still stops relaunch until
-/// the user opens the app.
+/// If iOS stops the app, or the user closes it from the app switcher,
+/// leaving the last recorded area relaunches DayAtlas in the background.
+/// The screen stays closed, so the switcher does not show a card. Timed
+/// GPS then continues at the Android interval.
 final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = LocationTracker()
 
@@ -135,6 +154,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         manager.allowsBackgroundLocationUpdates = true
         if hasAlwaysPermission {
             manager.startMonitoringSignificantLocationChanges()
+            armWakeRegion()
         }
         MotionActivityMonitor.shared.start()
         isRecording = true
@@ -163,6 +183,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         stopAccuracyBurst(saveBest: false)
         stopContinuousUpdates()
         manager.stopMonitoringSignificantLocationChanges()
+        stopWakeRegion()
         MotionActivityMonitor.shared.stop()
         stopForegroundTimer()
         isRecording = false
@@ -358,11 +379,44 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         let taskId = UIApplication.shared.beginBackgroundTask(withName: "DayAtlas.save")
         DayStore.shared.append(location: location)
         StationaryBackoff.recordSample(lat: location.coordinate.latitude, lon: location.coordinate.longitude)
+        armWakeRegion()
         applyTier(sample: false)
         NotificationCenter.default.post(name: .dayAtlasPointSaved, object: nil)
         RecordingLiveActivity.startOrUpdate()
         if taskId != .invalid {
             UIApplication.shared.endBackgroundTask(taskId)
+        }
+    }
+
+    private var wakeCoordinate: CLLocationCoordinate2D? {
+        if let lastAcceptedCoord { return lastAcceptedCoord }
+        if let lat = AppPrefs.shared.lastSampleLat, let lon = AppPrefs.shared.lastSampleLon {
+            return CLLocationCoordinate2D(latitude: lat, longitude: lon)
+        }
+        return manager.location?.coordinate
+    }
+
+    private func armWakeRegion() {
+        guard hasAlwaysPermission,
+              CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self),
+              let coordinate = wakeCoordinate else { return }
+        let existing = manager.monitoredRegions
+            .first { $0.identifier == WakeRegion.identifier } as? CLCircularRegion
+        guard WakeRegion.shouldRecenter(monitoredCenter: existing?.center, next: coordinate) else { return }
+        stopWakeRegion()
+        let region = CLCircularRegion(
+            center: coordinate,
+            radius: WakeRegion.radiusMeters,
+            identifier: WakeRegion.identifier,
+        )
+        region.notifyOnEntry = false
+        region.notifyOnExit = true
+        manager.startMonitoring(for: region)
+    }
+
+    private func stopWakeRegion() {
+        for region in manager.monitoredRegions where region.identifier == WakeRegion.identifier {
+            manager.stopMonitoring(for: region)
         }
     }
 
@@ -468,6 +522,13 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
             return
         }
         acceptAndSave(location, relaunch: relaunchSavePending)
+    }
+
+    func locationManager(_ manager: CLLocationManager, didExitRegion region: CLRegion) {
+        guard region.identifier == WakeRegion.identifier else { return }
+        guard AppPrefs.shared.dailyMode || AppPrefs.shared.trackingEnabled else { return }
+        AppPrefs.shared.trackingEnabled = true
+        handleLocationRelaunch()
     }
 
     func locationManagerDidPauseLocationUpdates(_ manager: CLLocationManager) {
