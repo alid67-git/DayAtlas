@@ -17,7 +17,10 @@ permissions:
 
 jobs:
   build-and-test:
-    runs-on: macos-15
+    # macos-latest tracks the current hosted Mac image. A pinned macos-15
+    # job sat unacquired until GitHub cancelled it, which left the
+    # Sideloadly IPA on the previous version.
+    runs-on: macos-latest
 
     steps:
       - name: Checkout

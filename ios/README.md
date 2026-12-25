@@ -174,4 +174,3 @@ xcodebuild test -project DayAtlas.xcodeproj -scheme DayAtlas -destination 'platf
 beklentileri (mesafe hesabı, Türkçe gün başlığı, JSON round-trip) kontrol
 eder — iki platformun aynı gün dosyasını üretip okuyabildiğinden emin olmak
 için.
-
