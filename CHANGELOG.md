@@ -1,5 +1,9 @@
 # Changelog
 
+## iOS 0.5.17 / 1.1.47 — 2026-12-26
+
+- **GPS ve aralık:** Kayıt aralığı 3 veya 5 dakikaya çıkınca iPhone GPS akışını kapatır. Aralık 10–60 sn iken akış açık kalır. Hareket aralığı yeniden kısaltınca GPS açılır. Android zaten her örnekte GPS’i bir kez açıp kapatır; 3 ve 5 dakikalık beklemede dinleyici bırakılmaz.
+
 ## iOS 0.5.16 — 2026-12-25
 
 - **Değiştiriciden kapatma:** Günlük mod açıkken DayAtlas’ı yukarı kaydırıp

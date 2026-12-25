@@ -6,7 +6,14 @@ enum StationaryBackoff {
     static let movementStreakToReset = 2
     static let motionFloorSeconds = 10
     static let maxBackoffIntervalSeconds = 300
+    /// At or below this effective interval the GPS stream stays on.
+    /// 3 min and 5 min waits turn the stream off until the next sample or motion.
+    static let gpsWarmCeilingSeconds = 60
     static let coarseningEnabledFlag = true
+
+    static func keepsGpsWarm(_ effectiveIntervalSeconds: Int) -> Bool {
+        effectiveIntervalSeconds <= gpsWarmCeilingSeconds
+    }
 
     struct State: Equatable {
         var effectiveIntervalSeconds: Int

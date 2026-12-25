@@ -2,7 +2,9 @@ package com.dayatlas.app.location
 
 import com.dayatlas.app.prefs.AppPrefs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StationaryBackoffTest {
@@ -181,5 +183,15 @@ class StationaryBackoffTest {
         assertEquals(300, StationaryBackoff.coarseCapFor(30))
         assertEquals(300, StationaryBackoff.coarseCapFor(180))
         assertEquals(300, StationaryBackoff.coarseCapFor(300))
+    }
+
+    @Test
+    fun gpsStaysWarmOnlyForShortAndMediumIntervals() {
+        assertTrue(StationaryBackoff.keepsGpsWarm(10))
+        assertTrue(StationaryBackoff.keepsGpsWarm(20))
+        assertTrue(StationaryBackoff.keepsGpsWarm(30))
+        assertTrue(StationaryBackoff.keepsGpsWarm(60))
+        assertFalse(StationaryBackoff.keepsGpsWarm(180))
+        assertFalse(StationaryBackoff.keepsGpsWarm(300))
     }
 }
