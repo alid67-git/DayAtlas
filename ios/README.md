@@ -15,7 +15,7 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 
 0.4.x ile tamamlananlar: PhotoStore UI, dwell + nokta notu (harita dokunuşu), 8 dil, StoreKit paywall kabuğu, Files/iCloud klasör yedek/geri yükleme, SpikeConfirm + TrackHeal + GPS atlama temizleme, örnekleme 10–300 sn, istatistik “Bu ay” + max/aktif/en iyi gün, sürüm changelog. Veri şeması Android JSON ile uyumlu.
 
-**Bilinçli platform farkları (taşınmaz):** Android batarya muafiyeti / OEM autostart / exact alarm; APK otomatik güncelleme; Recents gizleme; istatistik kartı sürükle-sırala / ay çubukları (kozmetik); Usage/OwnerStats. Force-quit sonrası yeniden başlatma yok (myTracks ile aynı Apple kuralı).
+**Bilinçli platform farkları (taşınmaz):** Android batarya muafiyeti / OEM autostart / exact alarm; APK otomatik güncelleme; Recents gizleme; istatistik kartı sürükle-sırala / ay çubukları (kozmetik); Usage/OwnerStats. Değiştiriciden kapatınca kayıt, son noktadan uzaklaşınca arka planda yeniden başlar.
 
 
 | | Android | iOS |
@@ -73,7 +73,7 @@ Xcode açılınca:
 3. Uygulamada Ayarlar → Günlük mod'u açın; sistem önce "Uygulamayı
    kullanırken", ardından "Her Zaman" izni soracak — ikisini de kabul edin.
 4. Kayıt açıkken Home’a dönün; ayarlı aralık dolunca yeni nokta gelir.
-   Reboot: kilidi açın. Force-quit sonrası elle açın.
+   Reboot: kilidi açın. Değiştiriciden kapattıysanız yaklaşık 200 m hareket kaydı yeniden başlatır.
 
 ## Android yedeğini geri yükleme
 
