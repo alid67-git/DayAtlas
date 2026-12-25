@@ -421,6 +421,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         region.notifyOnEntry = false
         region.notifyOnExit = true
         manager.startMonitoring(for: region)
+        // If the circle is not registered, the 60 s timer in applyTier is the backup.
     }
 
     private func stopWakeRegion() {
@@ -532,7 +533,20 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         guard region.identifier == WakeRegion.identifier else { return }
         guard AppPrefs.shared.dailyMode || AppPrefs.shared.trackingEnabled else { return }
         AppPrefs.shared.trackingEnabled = true
+        // Primary wake: leaving the 200 m circle opens a short GPS burst.
         handleLocationRelaunch()
+    }
+
+    func locationManager(
+        _ manager: CLLocationManager,
+        monitoringDidFailFor region: CLRegion?,
+        withError error: Error,
+    ) {
+        guard region?.identifier == WakeRegion.identifier else { return }
+        // Circle could not stay armed. The 60 s timer remains the backup.
+        if AppPrefs.shared.trackingEnabled {
+            applyTier(sample: false)
+        }
     }
 
     func locationManagerDidPauseLocationUpdates(_ manager: CLLocationManager) {

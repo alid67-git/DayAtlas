@@ -81,6 +81,26 @@ class AppPrefs(context: Context) {
             }
         }
 
+    var wakeArmed: Boolean
+        get() = prefs.getBoolean(WAKE_ARMED, false)
+        set(value) = prefs.edit().putBoolean(WAKE_ARMED, value).apply()
+
+    var wakeLat: Double?
+        get() =
+            if (prefs.contains(WAKE_LAT)) Double.fromBits(prefs.getLong(WAKE_LAT, 0L)) else null
+        set(value) {
+            if (value == null) prefs.edit().remove(WAKE_LAT).apply()
+            else prefs.edit().putLong(WAKE_LAT, value.toRawBits()).apply()
+        }
+
+    var wakeLon: Double?
+        get() =
+            if (prefs.contains(WAKE_LON)) Double.fromBits(prefs.getLong(WAKE_LON, 0L)) else null
+        set(value) {
+            if (value == null) prefs.edit().remove(WAKE_LON).apply()
+            else prefs.edit().putLong(WAKE_LON, value.toRawBits()).apply()
+        }
+
     var lastSampleLon: Double?
         get() =
             if (prefs.contains(LAST_SAMPLE_LON)) {
@@ -279,6 +299,9 @@ class AppPrefs(context: Context) {
         private const val MOVING_STREAK = "moving_streak"
         private const val LAST_SAMPLE_LAT = "last_sample_lat_bits"
         private const val LAST_SAMPLE_LON = "last_sample_lon_bits"
+        private const val WAKE_ARMED = "wake_region_armed"
+        private const val WAKE_LAT = "wake_region_lat_bits"
+        private const val WAKE_LON = "wake_region_lon_bits"
         private const val LAST_SAMPLE_ATTEMPT = "last_sample_attempt_millis"
         private const val LAST_SAMPLE_SUCCESS = "last_sample_success_millis"
         private const val LAST_SAMPLE_SUCCESS_DAY = "last_sample_success_day"

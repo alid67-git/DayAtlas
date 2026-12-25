@@ -35,8 +35,9 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 | Yukarı kaydırıp kapatmak | Günlük mod açıksa son kayıttan ~200 m uzaklaşınca kayıt arka planda sürer |
 | Son kullanılanlarda gizle (Android RecentsHider) | **Yok** — iOS public API vermez; UI’yi öldürmek kaydı bozar |
 
-Kayıt aralığı her zaman 60 saniyedir. GPS yalnızca örnek anında kısa süre
-açılır, nokta yazılır, sonra kapanır.
+200 m çemberden çıkmak birincil uyanmadır. Çember kurulamazsa 60 saniyelik
+zamanlayıcı yedektir. GPS yalnızca bu olaylarda kısa süre açılır, nokta
+yazılır, sonra kapanır.
 
 ## CI
 
