@@ -118,38 +118,6 @@ final class DayJsonTests: XCTestCase {
     }
 }
 
-final class LocationFixPolicyTests: XCTestCase {
-    func testRelaunchAcceptsSameDayFixOlderThanLiveWindow() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 12, minute: 0))!
-        let location = CLLocation(
-            coordinate: CLLocationCoordinate2D(latitude: 41.0, longitude: 29.0),
-            altitude: 0,
-            horizontalAccuracy: 20,
-            verticalAccuracy: 10,
-            timestamp: now.addingTimeInterval(-8 * 60),
-        )
-        XCTAssertFalse(LocationFixPolicy.isFresh(location, now: now))
-        XCTAssertTrue(LocationFixPolicy.isAcceptableOnRelaunch(location, now: now, calendar: calendar))
-    }
-
-    func testRelaunchRejectsYesterdayFix() {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 0, minute: 5))!
-        let timestamp = calendar.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 23, minute: 58))!
-        let location = CLLocation(
-            coordinate: CLLocationCoordinate2D(latitude: 41.0, longitude: 29.0),
-            altitude: 0,
-            horizontalAccuracy: 20,
-            verticalAccuracy: 10,
-            timestamp: timestamp,
-        )
-        XCTAssertFalse(LocationFixPolicy.isAcceptableOnRelaunch(location, now: now, calendar: calendar))
-    }
-}
-
 final class JumpFilterTests: XCTestCase {
     func testAcceptsSlowMove() {
         let a = TrackPoint(timeMillis: 0, lat: 41.0, lon: 29.0, acc: nil)
@@ -379,6 +347,36 @@ final class LocationFixPolicyTests: XCTestCase {
             timestamp: Date(),
         )
         XCTAssertFalse(LocationFixPolicy.isUsable(location))
+    }
+
+    func testRelaunchAcceptsSameDayFixOlderThanLiveWindow() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 12, minute: 0))!
+        let location = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 41.0, longitude: 29.0),
+            altitude: 0,
+            horizontalAccuracy: 20,
+            verticalAccuracy: 10,
+            timestamp: now.addingTimeInterval(-8 * 60),
+        )
+        XCTAssertFalse(LocationFixPolicy.isFresh(location, now: now))
+        XCTAssertTrue(LocationFixPolicy.isAcceptableOnRelaunch(location, now: now, calendar: calendar))
+    }
+
+    func testRelaunchRejectsYesterdayFix() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: 0, minute: 5))!
+        let timestamp = calendar.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 23, minute: 58))!
+        let location = CLLocation(
+            coordinate: CLLocationCoordinate2D(latitude: 41.0, longitude: 29.0),
+            altitude: 0,
+            horizontalAccuracy: 20,
+            verticalAccuracy: 10,
+            timestamp: timestamp,
+        )
+        XCTAssertFalse(LocationFixPolicy.isAcceptableOnRelaunch(location, now: now, calendar: calendar))
     }
 }
 
