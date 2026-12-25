@@ -3,7 +3,7 @@
 Android'deki DayAtlas'ın native Swift/SwiftUI karşılığı. Aynı ürün fikri
 (günlük rota defteri), aynı dosya formatı (`Documents/days/yyyy-MM-dd.json`
 ve `.gpx`, Android'le birebir aynı JSON şeması). Arka plan kaydı Android ile
-aynı zamanlı aralığı kullanır: hareket edince ~10 sn, oturunca kademeli kabalaşır.
+aynı sabit aralığı kullanır: her 60 saniyede bir kısa GPS.
 Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activity kapalı).
 
 ## Ekranlar (Android parity)
@@ -35,9 +35,8 @@ Kayıt durumu yalnızca uygulama içinde görünür (Dynamic Island / Live Activ
 | Yukarı kaydırıp kapatmak | Günlük mod açıksa son kayıttan ~200 m uzaklaşınca kayıt arka planda sürer |
 | Son kullanılanlarda gizle (Android RecentsHider) | **Yok** — iOS public API vermez; UI’yi öldürmek kaydı bozar |
 
-Kayıt açıkken nokta sıklığı Android’deki aralık merdiveniyle aynıdır.
-Aralık 10–60 sn iken GPS akışı açık kalır. Aralık 3 veya 5 dakikaya
-çıkınca GPS kapanır; hareket veya sıradaki örnek gelince yeniden açılır.
+Kayıt aralığı her zaman 60 saniyedir. GPS yalnızca örnek anında kısa süre
+açılır, nokta yazılır, sonra kapanır.
 
 ## CI
 

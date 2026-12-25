@@ -160,11 +160,8 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         }
         MotionActivityMonitor.shared.start()
         isRecording = true
-        applyTier(sample: false)
+        applyTier(sample: true)
         RecordingLiveActivity.startOrUpdate()
-        if foregroundSession || UIApplication.shared.applicationState == .active {
-            startForegroundTimer()
-        }
     }
 
     /// iOS woke the app for a location event. Keep the process alive long
@@ -197,14 +194,9 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     func sampleNow() {
         guard hasAnyLocationPermission else { return }
-        // requestLocation fails or returns only a cached fix while updates run.
-        if continuousActive || accuracyBurstActive {
-            if foregroundStreamStalled() {
-                restartUpdates()
-            }
-            return
-        }
-        manager.requestLocation()
+        if accuracyBurstActive { return }
+        // Short GPS burst, then stopAccuracyBurst turns the chip off.
+        startAccuracyBurst()
     }
 
     @objc private func appDidBecomeActive() {
@@ -227,33 +219,18 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     private func handleSuspectedMotion() {
-        guard AppPrefs.shared.trackingEnabled else { return }
-        StationaryBackoff.speedUpForSuspectedMotion()
-        applyTier(sample: true)
+        // Interval stays 60 s. Motion does not open GPS early.
     }
 
-    /// Keep GPS on for a short or medium interval. A long sit turns the
-    /// stream off until the next timed sample or a motion wake.
+    /// One short GPS burst, then GPS off until the next 60 s sample.
     func applyTier(sample: Bool) {
         guard AppPrefs.shared.trackingEnabled, hasAnyLocationPermission else { return }
-        let effective = AppPrefs.shared.effectiveIntervalSeconds
-        tier = effective <= Self.activeTierCeilingSeconds ? .active : .idle
-        if StationaryBackoff.keepsGpsWarm(effective) {
-            stopIdleSampleTimer()
-            startTimedUpdates()
-            if sample {
-                sampleNow()
-            }
-            if foregroundSession || UIApplication.shared.applicationState == .active {
-                startForegroundTimer()
-            }
-        } else {
-            stopForegroundTimer()
-            stopContinuousUpdates()
-            startIdleSampleTimer(after: TimeInterval(effective))
-            if sample {
-                sampleNow()
-            }
+        tier = .idle
+        stopForegroundTimer()
+        stopContinuousUpdates()
+        startIdleSampleTimer(after: TimeInterval(AppPrefs.defaultIntervalSeconds))
+        if sample {
+            sampleNow()
         }
     }
 
@@ -518,11 +495,6 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
         }
         lastDeliveryAt = Date()
 
-        // Speed hint: fast movement tips to motion floor even before backoff.
-        if location.speed >= 2.5 { // ~9 km/h
-            StationaryBackoff.speedUpForSuspectedMotion()
-        }
-
         if accuracyBurstActive {
             if location.horizontalAccuracy > 0 {
                 if bestBurstLocation == nil
@@ -566,11 +538,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     func locationManagerDidPauseLocationUpdates(_ manager: CLLocationManager) {
         // A paused stream skips the Android-style interval while the ladder
         // still wants GPS on. A long sit leaves the stream off.
-        if AppPrefs.shared.trackingEnabled,
-           hasAnyLocationPermission,
-           StationaryBackoff.keepsGpsWarm(AppPrefs.shared.effectiveIntervalSeconds) {
-            startTimedUpdates()
-        }
+        // The next fix is the 60 s burst. Do not reopen a continuous stream.
     }
 
     func locationManagerDidResumeLocationUpdates(_ manager: CLLocationManager) {}
@@ -587,6 +555,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
             stopAccuracyBurst(saveBest: true)
         }
         if AppPrefs.shared.trackingEnabled, hasAnyLocationPermission {
+            stopContinuousUpdates()
             applyTier(sample: false)
         }
     }

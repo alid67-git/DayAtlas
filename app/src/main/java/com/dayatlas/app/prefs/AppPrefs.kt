@@ -24,32 +24,10 @@ class AppPrefs(context: Context) {
      * Migrates the old `interval_minutes` (3/4/5) key on first read.
      */
     var intervalSeconds: Int
-        get() {
-            if (prefs.contains(INTERVAL_SECONDS)) {
-                val raw = prefs.getInt(INTERVAL_SECONDS, DEFAULT_INTERVAL_SECONDS)
-                return if (raw in ALLOWED_INTERVAL_SECONDS) raw else DEFAULT_INTERVAL_SECONDS
-            }
-            if (prefs.contains(INTERVAL_MINUTES_LEGACY)) {
-                val legacy = prefs.getInt(INTERVAL_MINUTES_LEGACY, 5)
-                val migrated = when (legacy) {
-                    3 -> 180
-                    4 -> 180
-                    5 -> 300
-                    else -> DEFAULT_INTERVAL_SECONDS
-                }
-                prefs.edit()
-                    .putInt(INTERVAL_SECONDS, migrated)
-                    .remove(INTERVAL_MINUTES_LEGACY)
-                    .apply()
-                return migrated
-            }
-            return DEFAULT_INTERVAL_SECONDS
-        }
-        set(value) {
-            val clamped =
-                if (value in ALLOWED_INTERVAL_SECONDS) value else DEFAULT_INTERVAL_SECONDS
+        get() = DEFAULT_INTERVAL_SECONDS
+        set(_) {
             prefs.edit()
-                .putInt(INTERVAL_SECONDS, clamped)
+                .putInt(INTERVAL_SECONDS, DEFAULT_INTERVAL_SECONDS)
                 .remove(INTERVAL_MINUTES_LEGACY)
                 .apply()
         }
@@ -63,17 +41,7 @@ class AppPrefs(context: Context) {
      * coarsen while sitting still; never finer than the user-configured base.
      */
     var effectiveIntervalSeconds: Int
-        get() {
-            val base = intervalSeconds
-            if (!prefs.contains(EFFECTIVE_INTERVAL_SECONDS)) return base
-            val raw = prefs.getInt(EFFECTIVE_INTERVAL_SECONDS, base)
-            val clamped =
-                if (raw in ALLOWED_INTERVAL_SECONDS) raw else base
-            // Keep in sync with StationaryBackoff.MAX_BACKOFF_INTERVAL_SECONDS
-            // (5 min sit-still ceiling; MotionWake tips back on movement).
-            val coarseCap = base.coerceAtLeast(300)
-            return clamped.coerceAtLeast(base).coerceAtMost(coarseCap)
-        }
+        get() = DEFAULT_INTERVAL_SECONDS
         set(value) {
             val base = intervalSeconds
             val clamped =
@@ -297,9 +265,9 @@ class AppPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean(OWNER_STATS_UNLOCKED, value).apply()
 
     companion object {
-        /** Default / recommended: 1 minute — denser track than the old 5 min. */
-        const val DEFAULT_INTERVAL_SECONDS = 30
-        val ALLOWED_INTERVAL_SECONDS = intArrayOf(10, 20, 30, 60, 180, 300)
+        /** Fixed recording interval. Motion does not change it. */
+        const val DEFAULT_INTERVAL_SECONDS = 60
+        val ALLOWED_INTERVAL_SECONDS = intArrayOf(60)
 
         private const val PREFS = "dayatlas_prefs"
         private const val DAILY_MODE = "daily_mode"

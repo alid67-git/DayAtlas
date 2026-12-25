@@ -12,7 +12,7 @@ enum StationaryBackoff {
     static let coarseningEnabledFlag = true
 
     static func keepsGpsWarm(_ effectiveIntervalSeconds: Int) -> Bool {
-        effectiveIntervalSeconds <= gpsWarmCeilingSeconds
+        false
     }
 
     struct State: Equatable {
@@ -51,19 +51,8 @@ enum StationaryBackoff {
         write(prefs, next)
     }
 
-    /// Significant-motion hint: drop to motion rate; keep sit-still anchor.
-    static func speedUpForSuspectedMotion(prefs: AppPrefs = .shared) {
-        let motion = motionFloor(userBaseSeconds: prefs.intervalSeconds)
-        let state = read(prefs)
-        guard state.effectiveIntervalSeconds > motion else { return }
-        write(prefs, State(
-            effectiveIntervalSeconds: motion,
-            stationaryStreak: 0,
-            lastLat: state.lastLat,
-            lastLon: state.lastLon,
-            movingStreak: state.movingStreak,
-        ))
-    }
+    /// Interval stays 60 s. Motion does not request an earlier sample.
+    static func speedUpForSuspectedMotion(prefs: AppPrefs = .shared) {}
 
     static func reset(userBaseSeconds: Int) -> State {
         let base = clampToAllowed(userBaseSeconds)
@@ -93,8 +82,7 @@ enum StationaryBackoff {
         allowed: [Int] = AppPrefs.allowedIntervalSeconds,
         coarseningEnabled: Bool = coarseningEnabledFlag,
     ) -> State {
-        let base = clampToAllowed(userBaseSeconds, allowed: allowed)
-        let motion = motionFloor(userBaseSeconds: userBaseSeconds, allowed: allowed)
+        let base = AppPrefs.defaultIntervalSeconds
         guard let prevLat = state.lastLat, let prevLon = state.lastLon else {
             return State(
                 effectiveIntervalSeconds: base,
@@ -105,58 +93,12 @@ enum StationaryBackoff {
             )
         }
 
-        let distance = Geo.haversineMeters(prevLat, prevLon, lat, lon)
-        var effective = clampToAllowed(state.effectiveIntervalSeconds, allowed: allowed)
-        let coarseCap = coarseCapFor(userBaseSeconds: base)
-        if effective > coarseCap { effective = coarseCap }
-
-        if distance > Geo.samePlaceRadiusM {
-            let moveStreak = state.movingStreak + 1
-            if moveStreak < movementStreakToReset {
-                return State(
-                    effectiveIntervalSeconds: motion,
-                    stationaryStreak: 0,
-                    lastLat: prevLat,
-                    lastLon: prevLon,
-                    movingStreak: moveStreak,
-                )
-            }
-            return State(
-                effectiveIntervalSeconds: motion,
-                stationaryStreak: 0,
-                lastLat: lat,
-                lastLon: lon,
-                movingStreak: 0,
-            )
-        }
-
-        let streak = state.stationaryStreak + 1
-        if streak < streakToStep {
-            return State(
-                effectiveIntervalSeconds: effective,
-                stationaryStreak: streak,
-                lastLat: prevLat,
-                lastLon: prevLon,
-                movingStreak: 0,
-            )
-        }
-
-        let nextRaw = coarseningEnabled ? nextCoarser(effective, allowed: allowed) : nil
-        let next = nextRaw.map { min($0, coarseCap) }
-        if let next, next > effective {
-            return State(
-                effectiveIntervalSeconds: max(next, base),
-                stationaryStreak: 0,
-                lastLat: prevLat,
-                lastLon: prevLon,
-                movingStreak: 0,
-            )
-        }
+        let moved = Geo.haversineMeters(prevLat, prevLon, lat, lon) > Geo.samePlaceRadiusM
         return State(
-            effectiveIntervalSeconds: max(effective, base),
+            effectiveIntervalSeconds: base,
             stationaryStreak: 0,
-            lastLat: prevLat,
-            lastLon: prevLon,
+            lastLat: moved ? lat : prevLat,
+            lastLon: moved ? lon : prevLon,
             movingStreak: 0,
         )
     }

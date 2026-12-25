@@ -45,9 +45,7 @@ object MotionWakeTrigger {
             register(context)
             val prefs = AppPrefs(context)
             if (!TrackingController.shouldSample(context, prefs)) return
-            StationaryBackoff.speedUpForSuspectedMotion(prefs)
-            SampleScheduler.scheduleNext(context, prefs, delayMs = FOLLOW_UP_DELAY_MS)
-            SampleStarter.startService(context, prefs)
+            // The recording interval stays 60 s. Motion does not take an extra fix.
         }
     }
 
