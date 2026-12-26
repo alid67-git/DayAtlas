@@ -140,6 +140,9 @@ final class RouteGapsTests: XCTestCase {
         let b = TrackPoint(timeMillis: 20 * 60_000, lat: 41.02, lon: 29.02, acc: nil)
         XCTAssertTrue(RouteGaps.shouldBreak(previous: a, current: b))
         XCTAssertEqual([0, 1], RouteGaps.segmentStarts([a, b]))
+        // ~1.9 km in 60 s ≈ 114 km/h must stay one line.
+        let highway = TrackPoint(timeMillis: 60_000, lat: 41.0171, lon: 29.0, acc: nil)
+        XCTAssertFalse(RouteGaps.shouldBreak(previous: a, current: highway))
     }
 }
 

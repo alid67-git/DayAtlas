@@ -174,6 +174,17 @@ class RouteGapsTest {
     }
 
     @Test
+    fun oneMinuteHighwayDriveStaysContinuous() {
+        // ~1.9 km in 60 s ≈ 114 km/h. The old 90 km/h map break split every
+        // such sample into a one-point segment, so the line vanished while
+        // km still counted.
+        val a = TrackPoint(0L, 41.0, 29.0, null)
+        val b = TrackPoint(60_000L, 41.0171, 29.0, null)
+        assertFalse(RouteGaps.shouldBreak(a, b))
+        assertEquals(listOf(0), RouteGaps.segmentStarts(listOf(a, b)))
+    }
+
+    @Test
     fun oneMinuteInlandExplosionBreaksPath() {
         // Screenshot case: ~2.5 km inland in 60 s ≈ 150 km/h — under the old
         // 5 km continuous cap, so the map drew a fake triangle corridor.

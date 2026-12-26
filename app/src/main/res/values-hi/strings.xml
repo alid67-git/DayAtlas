@@ -229,5 +229,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">अंतिम बैकअप: %1$s</string>
-    <string name="build_note">संस्करण 1.1.50 — मानचित्र पर अपने स्थान पर केंद्रित करने का बटन है।</string>
+    <string name="build_note">संस्करण 1.1.51 — मानचित्र पर अपने स्थान पर केंद्रित करने का बटन है।</string>
 </resources>
