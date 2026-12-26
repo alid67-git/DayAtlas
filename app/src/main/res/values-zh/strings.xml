@@ -229,5 +229,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">上次备份：%1$s</string>
-    <string name="build_note">版本 1.1.50 — 地图上有定位到当前位置的按钮。</string>
+    <string name="build_note">版本 1.1.51 — 地图上有定位到当前位置的按钮。</string>
 </resources>

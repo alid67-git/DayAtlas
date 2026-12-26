@@ -6,9 +6,11 @@ enum RouteGaps {
     /// Late 5-minute driving samples stay connected up to this silence.
     static let driveGapMs: Int64 = 15 * 60_000
     static let minBreakMeters = 800.0
-    static let maxContinuousMeters = 2_000.0
+    /// 120 km/h for 90 s is 3.0 km. The old 2 km cap split 1-minute highway
+    /// samples, so the map kept the pins and dropped the line.
+    static let maxContinuousMeters = 3_200.0
     static let denseSpikeMs: Int64 = 90_000
-    static let breakSpeedKmh = 90.0
+    static let breakSpeedKmh = JumpFilter.maxSpeedKmh
 
     static func shouldBreak(previous: TrackPoint, current: TrackPoint) -> Bool {
         let distance = Geo.haversineMeters(previous.lat, previous.lon, current.lat, current.lon)

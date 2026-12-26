@@ -1,5 +1,9 @@
 # Changelog
 
+## iOS 0.5.21 / 1.1.51 — 2026-12-26
+
+- **Otoyol çizgisi:** 1 dakikalık otoyol örnekleri artık haritada kopmuyor. Nokta ve kilometre yazılıyor, çizgi de uzuyor. 120 km/sa üzerindeki sıçramalar ayrı kalır.
+
 ## iOS 0.5.20 / 1.1.50 — 2026-12-26
 
 - **Harita ortala:** Günlük haritada bulunduğunuz konumu ortalayan tuş var. Konum yoksa o günün son noktasına gider. iOS derlemesi bu tuş yüzünden kırılmıştı; düzeltildi.

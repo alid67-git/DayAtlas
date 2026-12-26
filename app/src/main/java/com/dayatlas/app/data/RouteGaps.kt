@@ -36,12 +36,15 @@ object RouteGaps {
     const val MIN_BREAK_METERS = 800.0
 
     /**
-     * Dense-sample explosion: a single hop this long inside
-     * [DENSE_SPIKE_MS] is never drawn continuously (1 min × ~120 km/h).
+     * Dense-sample explosion: a hop longer than a legal 90 s drive at
+     * [JumpFilter.MAX_SPEED_KMH] is never drawn continuously.
+     * 120 km/h × 90 s = 3.0 km. The old 2 km cap split ordinary 1-minute
+     * highway samples, so the map kept the pins and dropped the line
+     * while daily km still counted.
      * Not applied to multi-minute chords — those are normal for ~5 min
      * trackers.
      */
-    const val MAX_CONTINUOUS_METERS = 2_000.0
+    const val MAX_CONTINUOUS_METERS = 3_200.0
 
     /**
      * Window for [MAX_CONTINUOUS_METERS] / [BREAK_SPEED_KMH] map breaks.
@@ -51,9 +54,11 @@ object RouteGaps {
 
     /**
      * ≥ [MIN_BREAK_METERS] hops faster than this inside [DENSE_SPIKE_MS]
-     * break the polyline (1 min × 90 km/h ≈ 1.5 km GPS spikes).
+     * break the polyline. Matches the live accept cap so a recorded
+     * highway minute stays on the line. Faster spikes are already rejected
+     * before they are stored.
      */
-    const val BREAK_SPEED_KMH = 90.0
+    const val BREAK_SPEED_KMH = JumpFilter.MAX_SPEED_KMH
 
     fun shouldBreak(previous: TrackPoint, current: TrackPoint): Boolean {
         val distance = Geo.haversineMeters(
