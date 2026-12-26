@@ -16,6 +16,9 @@ struct DailyView: View {
     @State private var showJumps = false
     @State private var jumpPendingDelete: JumpFilter.Jump?
     @State private var showChangelog = false
+    @State private var recenterID = 0
+    @State private var centerLatitude: Double?
+    @State private var centerLongitude: Double?
 
     private var today: LocalDay { LocalDay.today() }
     private var isToday: Bool { selectedDay == today }
@@ -205,18 +208,32 @@ struct DailyView: View {
                     noteKeys: noteKeys,
                     followsUser: isToday && recording,
                     fitKey: record.date,
+                    recenterID: recenterID,
+                    centerLatitude: centerLatitude,
+                    centerLongitude: centerLongitude,
                     onDwellTap: { openMapHit(dwell: $0, point: nil) },
                     onJumpTap: { jumpPendingDelete = $0 },
                     onPointTap: { openMapHit(dwell: nil, point: $0) },
                 )
             }
-            Button {
-                mapFullscreen = true
-            } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .padding(10)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Circle())
+            VStack(spacing: 8) {
+                Button {
+                    mapFullscreen = true
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .padding(10)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
+                }
+                Button {
+                    centerMapOnMe()
+                } label: {
+                    Image(systemName: "location.fill")
+                        .padding(10)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
+                }
+                .accessibilityLabel(L10n.t("map_center_here"))
             }
             .padding(10)
         }
@@ -286,7 +303,11 @@ struct DailyView: View {
                 dwellStops: dwells,
                 jumps: jumps,
                 noteKeys: noteKeys,
+                followsUser: isToday && recording,
                 fitKey: record.date,
+                recenterID: recenterID,
+                centerLatitude: centerLatitude,
+                centerLongitude: centerLongitude,
                 onDwellTap: { openMapHit(dwell: $0, point: nil) },
                 onJumpTap: { jumpPendingDelete = $0 },
                 onPointTap: { openMapHit(dwell: nil, point: $0) },
@@ -298,6 +319,14 @@ struct DailyView: View {
                 }
                 ToolbarItem(placement: .principal) {
                     Text(record.title).font(.headline)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        centerMapOnMe()
+                    } label: {
+                        Image(systemName: "location.fill")
+                    }
+                    .accessibilityLabel(L10n.t("map_center_here"))
                 }
             }
         }
@@ -333,6 +362,21 @@ struct DailyView: View {
             TrackingController.start()
         }
         refresh()
+    }
+
+    private func centerMapOnMe() {
+        let fallback = record.points.last.map { ($0.lat, $0.lon) }
+        func apply(_ coordinate: CLLocationCoordinate2D?) {
+            let lat = coordinate?.latitude ?? fallback?.0
+            let lon = coordinate?.longitude ?? fallback?.1
+            guard let lat, let lon else { return }
+            centerLatitude = lat
+            centerLongitude = lon
+            recenterID += 1
+        }
+        locationTracker.requestCoordinateForMap { coordinate in
+            apply(coordinate)
+        }
     }
 
     private func refresh() {

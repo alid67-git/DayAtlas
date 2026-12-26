@@ -9,6 +9,8 @@
     <string name="route_empty">Bu gün için kayıt yok.</string>
     <string name="map_exit_fullscreen">Haritadan çık</string>
     <string name="map_enter_fullscreen_hint">Haritaya dokun — tam ekran</string>
+    <string name="map_center_here">Bulunduğum konumu ortala</string>
+    <string name="map_center_unavailable">Konum henüz yok.</string>
     <string name="notif_update_channel">Güncelleme</string>
     <string name="notif_update_ready_title">Güncelleme hazır</string>
     <string name="notif_update_ready_text">%1$s sürümünü kurmak için dokunun</string>
@@ -244,5 +246,5 @@
     <string name="paywall_promo_button">Kodu Kullan</string>
     <string name="paywall_promo_success">30 günlük erişim açıldı!</string>
     <string name="paywall_promo_invalid">Geçersiz kod</string>
-    <string name="build_note">Sürüm 1.1.49 — 200 m çember birincil, 60 sn zamanlayıcı yedek.</string>
+    <string name="build_note">Sürüm 1.1.50 — Haritada bulunduğunuz konumu ortalayan tuş.</string>
 </resources>

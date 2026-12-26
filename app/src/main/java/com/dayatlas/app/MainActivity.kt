@@ -196,6 +196,7 @@ class MainActivity : DayAtlasActivity() {
 
         onBackPressedDispatcher.addCallback(this, mapFullscreenBackCallback)
         binding.mapExitFullscreen.setOnClickListener { setMapFullscreen(false) }
+        binding.mapCenterButton.setOnClickListener { centerMapOnMe() }
         // Empty-state label sits above the MapView and would otherwise swallow taps.
         binding.emptyState.setOnClickListener { setMapFullscreen(true) }
         if (savedInstanceState?.getBoolean(STATE_MAP_FULLSCREEN) == true) {
@@ -1143,6 +1144,40 @@ class MainActivity : DayAtlasActivity() {
                 { setMapFullscreen(true) }
             },
         )
+    }
+
+    private fun centerMapOnMe() {
+        val dateIso = DayTitle.iso(mapDate)
+        io.execute {
+            val here = lastKnownLocation()
+            val fallback = store.load(dateIso)?.points?.lastOrNull()
+            val lat = here?.latitude ?: fallback?.lat
+            val lon = here?.longitude ?: fallback?.lon
+            uiHandler.post {
+                if (isDestroyed) return@post
+                if (lat == null || lon == null) {
+                    Toast.makeText(this, R.string.map_center_unavailable, Toast.LENGTH_SHORT).show()
+                    return@post
+                }
+                RouteMapController.centerOn(binding.routeMap, lat, lon)
+            }
+        }
+    }
+
+    private fun lastKnownLocation(): android.location.Location? {
+        if (!PermissionHelper.hasLocation(this)) return null
+        val manager = getSystemService(android.location.LocationManager::class.java) ?: return null
+        val providers = buildList {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                add(android.location.LocationManager.FUSED_PROVIDER)
+            }
+            add(android.location.LocationManager.GPS_PROVIDER)
+            add(android.location.LocationManager.NETWORK_PROVIDER)
+            add(android.location.LocationManager.PASSIVE_PROVIDER)
+        }
+        return providers.mapNotNull { provider ->
+            runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
+        }.maxByOrNull { it.time }
     }
 
     private fun openPointOrDwellNote(

@@ -25,6 +25,7 @@
 "save" = "Guardar";
 "cancel" = "Cancelar";
 "close" = "Close";
+"map_center_here" = "Centrar en mi ubicación";
 "photos" = "Fotos";
 "add_photo" = "Add photo";
 "dwell_stops" = "Stops (15+ min)";

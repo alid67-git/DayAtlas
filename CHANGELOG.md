@@ -1,5 +1,9 @@
 # Changelog
 
+## iOS 0.5.20 / 1.1.50 — 2026-12-26
+
+- **Harita ortala:** Günlük haritada bulunduğunuz konumu ortalayan tuş var. Konum yoksa o günün son noktasına gider.
+
 ## iOS 0.5.19 / 1.1.49 — 2026-12-26
 
 - **Çember birincil:** 200 m çemberden çıkınca GPS kısa süre açılır, nokta yazılır, kapanır. Çember kurulamazsa 60 saniyelik zamanlayıcı yedek kalır. Android açılışta çemberi yeniden kurar.

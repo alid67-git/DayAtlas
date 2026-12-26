@@ -25,6 +25,7 @@
 "save" = "保存";
 "cancel" = "取消";
 "close" = "Close";
+"map_center_here" = "定位到我的位置";
 "photos" = "照片";
 "add_photo" = "Add photo";
 "dwell_stops" = "Stops (15+ min)";

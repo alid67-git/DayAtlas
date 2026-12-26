@@ -100,6 +100,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     private var lastErrorText: String?
     private var relaunchTask: UIBackgroundTaskIdentifier = .invalid
     private var relaunchSavePending = false
+    private var mapFixHandler: ((CLLocationCoordinate2D?) -> Void)?
 
     override init() {
         authorizationStatus = manager.authorizationStatus
@@ -144,6 +145,23 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     var hasAlwaysPermission: Bool {
         manager.authorizationStatus == .authorizedAlways
+    }
+
+    /// Best coordinate for the map center button. Cached fixes are fine here;
+    /// recording still applies its own freshness rules.
+    func coordinateForMap() -> CLLocationCoordinate2D? {
+        if let location = manager.location, LocationFixPolicy.isUsable(location) {
+            return location.coordinate
+        }
+        return lastAcceptedCoord
+    }
+
+    /// Show the cached coordinate immediately, then ask for a fresh fix.
+    func requestCoordinateForMap(_ handler: @escaping (CLLocationCoordinate2D?) -> Void) {
+        handler(coordinateForMap())
+        guard hasAnyLocationPermission else { return }
+        mapFixHandler = handler
+        manager.requestLocation()
     }
 
     func resume() {
@@ -478,6 +496,12 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        if let handler = mapFixHandler,
+           let location = locations.last,
+           LocationFixPolicy.isUsable(location) {
+            mapFixHandler = nil
+            handler(location.coordinate)
+        }
         guard AppPrefs.shared.trackingEnabled else { return }
         // A stale callback must not count as a live stream. Otherwise the
         // foreground watchdog thinks updates are flowing and never restarts,
@@ -558,6 +582,7 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     func locationManagerDidResumeLocationUpdates(_ manager: CLLocationManager) {}
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        mapFixHandler = nil
         let clError = error as? CLError
         if clError?.code == .denied {
             lastErrorText = "Konum izni reddedildi. Ayarlar → DayAtlas → Konum."

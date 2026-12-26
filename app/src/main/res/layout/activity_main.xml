@@ -340,6 +340,20 @@
 
                 <!-- Jumps: icon on the map only when this day has jumps. -->
                 <ImageButton
+                    android:id="@+id/mapCenterButton"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="62dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="@drawable/bg_map_nav_chip"
+                    android:contentDescription="@string/map_center_here"
+                    android:elevation="6dp"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_my_location"
+                    app:tint="@color/map_nav_icon" />
+
+                <ImageButton
                     android:id="@+id/mapJumpsButton"
                     android:layout_width="44dp"
                     android:layout_height="44dp"
