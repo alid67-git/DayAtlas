@@ -1,3 +1,4 @@
+import CoreLocation
 import SwiftUI
 
 /// Android Daily tab: day chrome, stats, map, photos, dwells, start/stop.

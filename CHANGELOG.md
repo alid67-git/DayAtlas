@@ -2,7 +2,7 @@
 
 ## iOS 0.5.20 / 1.1.50 — 2026-12-26
 
-- **Harita ortala:** Günlük haritada bulunduğunuz konumu ortalayan tuş var. Konum yoksa o günün son noktasına gider.
+- **Harita ortala:** Günlük haritada bulunduğunuz konumu ortalayan tuş var. Konum yoksa o günün son noktasına gider. iOS derlemesi bu tuş yüzünden kırılmıştı; düzeltildi.
 
 ## iOS 0.5.19 / 1.1.49 — 2026-12-26
 
