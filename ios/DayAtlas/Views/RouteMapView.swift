@@ -11,6 +11,10 @@ struct RouteMapView: UIViewRepresentable {
     var followsUser: Bool = false
     /// Changes when the visible day changes. A new key refits the camera once.
     var fitKey: String = ""
+    /// Bumped by the center button. A new value moves the camera to [centerCoordinate].
+    var recenterID: Int = 0
+    var centerLatitude: Double?
+    var centerLongitude: Double?
     var onDwellTap: ((DwellStops.Stop) -> Void)?
     var onJumpTap: ((JumpFilter.Jump) -> Void)?
     var onPointTap: ((TrackPoint) -> Void)?
@@ -96,6 +100,24 @@ struct RouteMapView: UIViewRepresentable {
             map.setRegion(region, animated: false)
             context.coordinator.applyingFit = false
         }
+        if context.coordinator.appliedRecenterID == nil {
+            context.coordinator.appliedRecenterID = recenterID
+        } else if recenterID > (context.coordinator.appliedRecenterID ?? 0),
+                  let centerLatitude,
+                  let centerLongitude {
+            context.coordinator.appliedRecenterID = recenterID
+            context.coordinator.userAdjustedCamera = true
+            var region = map.region
+            region.center = CLLocationCoordinate2D(latitude: centerLatitude, longitude: centerLongitude)
+            // A day overview is too wide to see where you are. Keep a close zoom
+            // if the person already pinched in.
+            if region.span.latitudeDelta > 0.04 || region.span.longitudeDelta > 0.04 {
+                region.span = MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)
+            }
+            context.coordinator.applyingFit = true
+            map.setRegion(region, animated: true)
+            context.coordinator.applyingFit = false
+        }
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -111,6 +133,7 @@ struct RouteMapView: UIViewRepresentable {
         var fittedKey = ""
         var userAdjustedCamera = false
         var applyingFit = false
+        var appliedRecenterID: Int?
 
         func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
             guard !applyingFit else { return }

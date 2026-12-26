@@ -57,6 +57,8 @@ object RouteMapController {
     private var pendingAnimate = false
     private var lastFitWidth = 0
     private var lastFitHeight = 0
+    /** Center button holds the camera until the visible day changes. */
+    private var userLockedCamera = false
     private var sizeListener: View.OnLayoutChangeListener? = null
     private var refitPass: Runnable? = null
     private var refitDelayed: Runnable? = null
@@ -84,6 +86,7 @@ object RouteMapController {
         animateZoom: Boolean = false,
         fitCamera: Boolean = true,
     ) {
+        if (dateIso != shownDateIso) userLockedCamera = false
         clearLiveState(map)
         map.overlays.clear()
         val hasPoints = points.isNotEmpty()
@@ -206,7 +209,7 @@ object RouteMapController {
         shownPointCount = points.size
         endMarker = end
 
-        if (fitCamera) {
+        if (fitCamera && !userLockedCamera) {
             pendingGeo = geoPoints
             pendingJumps = jumps
             pendingAnimate = animateZoom
@@ -332,7 +335,22 @@ object RouteMapController {
         map.removeOnLayoutChangeListener(listener)
     }
 
+    /**
+     * Move the camera to [lat]/[lon] and keep it there across later redraws
+     * of the same day. Zoom stays at least neighborhood scale.
+     */
+    fun centerOn(map: MapView, lat: Double, lon: Double) {
+        userLockedCamera = true
+        val zoom = map.zoomLevelDouble
+        if (!zoom.isFinite() || zoom < 15.0) {
+            map.controller.setZoom(16.0)
+        }
+        map.controller.animateTo(GeoPoint(lat, lon))
+        map.invalidate()
+    }
+
     private fun fitNowIfPossible(map: MapView, force: Boolean = false) {
+        if (userLockedCamera) return
         val geo = pendingGeo ?: return
         if (geo.isEmpty()) return
         val w = map.width

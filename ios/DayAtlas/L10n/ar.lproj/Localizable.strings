@@ -25,6 +25,7 @@
 "save" = "حفظ";
 "cancel" = "إلغاء";
 "close" = "Close";
+"map_center_here" = "توسيط على موقعي";
 "photos" = "صور";
 "add_photo" = "Add photo";
 "dwell_stops" = "Stops (15+ min)";

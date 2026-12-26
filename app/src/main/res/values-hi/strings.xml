@@ -9,6 +9,8 @@
     <string name="route_empty">इस दिन के लिए कोई रिकॉर्ड नहीं है।</string>
     <string name="map_exit_fullscreen">मानचित्र से बाहर</string>
     <string name="map_enter_fullscreen_hint">पूर्ण स्क्रीन के लिए मानचित्र पर टैप करें</string>
+    <string name="map_center_here">मेरे स्थान पर केंद्रित करें</string>
+    <string name="map_center_unavailable">स्थान अभी उपलब्ध नहीं है।</string>
     <string name="notif_update_channel">अपडेट</string>
     <string name="notif_update_ready_title">अपडेट तैयार है</string>
     <string name="notif_update_ready_text">संस्करण %1$s इंस्टॉल करने के लिए टैप करें</string>
@@ -227,5 +229,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">अंतिम बैकअप: %1$s</string>
-    <string name="build_note">संस्करण 1.1.49 — लंबी प्रतीक्षा में नमूने के बाद GPS बंद होता है।</string>
+    <string name="build_note">संस्करण 1.1.50 — मानचित्र पर अपने स्थान पर केंद्रित करने का बटन है।</string>
 </resources>

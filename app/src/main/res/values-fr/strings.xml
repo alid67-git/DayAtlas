@@ -9,6 +9,8 @@
     <string name="route_empty">Aucun trajet pour ce jour.</string>
     <string name="map_exit_fullscreen">Quitter la carte</string>
     <string name="map_enter_fullscreen_hint">Toucher la carte — plein écran</string>
+    <string name="map_center_here">Centrer sur ma position</string>
+    <string name="map_center_unavailable">Position pas encore disponible.</string>
     <string name="notif_update_channel">Mise à jour</string>
     <string name="notif_update_ready_title">Mise à jour prête</string>
     <string name="notif_update_ready_text">Appuyez pour installer la version %1$s</string>
@@ -227,5 +229,5 @@
     <string name="language_fr">Français</string>
     <string name="language_ar">العربية</string>
     <string name="drive_last_backup">Dernière sauvegarde : %1$s</string>
-    <string name="build_note">Version 1.1.49 — Pendant une longue attente, le GPS s’éteint après l’échantillon.</string>
+    <string name="build_note">Version 1.1.50 — La carte a un bouton qui centre sur votre position.</string>
 </resources>

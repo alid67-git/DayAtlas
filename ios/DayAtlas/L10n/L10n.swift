@@ -51,6 +51,7 @@ enum L10n {
         "save": "Kaydet",
         "cancel": "Vazgeç",
         "close": "Kapat",
+        "map_center_here": "Bulunduğum konumu ortala",
         "photos": "Fotoğraflar",
         "add_photo": "Fotoğraf ekle",
         "dwell_stops": "Duraklar (15+ dk)",
