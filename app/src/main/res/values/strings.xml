@@ -246,5 +246,5 @@
     <string name="paywall_promo_button">Kodu Kullan</string>
     <string name="paywall_promo_success">30 günlük erişim açıldı!</string>
     <string name="paywall_promo_invalid">Geçersiz kod</string>
-    <string name="build_note">Sürüm 1.1.51 — Otoyolda alınan noktalar rotaya yeniden çizilir.</string>
+    <string name="build_note">Sürüm 1.1.52 — Hareket noktaları uygulama kapansa da kayda yazılır.</string>
 </resources>

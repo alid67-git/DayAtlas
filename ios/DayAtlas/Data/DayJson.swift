@@ -51,6 +51,9 @@ enum DayJson {
         if !record.relocationHold.isEmpty {
             root["relocationHold"] = record.relocationHold.map { pointJson($0) }
         }
+        if let pending = record.spikePending {
+            root["spikePending"] = pointJson(pending)
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys]),
               let text = String(data: data, encoding: .utf8) else {
             return "{}"
@@ -66,6 +69,7 @@ enum DayJson {
         let title = (root["title"] as? String) ?? date
         let points = parsePoints(root["points"])
         let relocationHold = parsePoints(root["relocationHold"])
+        let spikePending = (root["spikePending"] as? [String: Any]).flatMap { parsePoints([$0]).first }
         let distance = double(root["distanceMeters"]) ?? Geo.pathLengthMeters(points)
         let note = (root["note"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let photos = (root["photos"] as? [String]) ?? []
@@ -83,6 +87,7 @@ enum DayJson {
             dwellNotes: dwellNotes,
             dwellPhotos: dwellPhotos,
             relocationHold: relocationHold,
+            spikePending: spikePending,
         )
     }
 

@@ -56,6 +56,12 @@ data class DayRecord(
      * process death so a flight can still confirm after the app is relaunched.
      */
     val relocationHold: List<TrackPoint> = emptyList(),
+    /**
+     * Soft-departure fix waiting for the next sample to confirm or drop it.
+     * Kept on disk because Android stops the sample service after each fix
+     * and the process can die before the confirming sample arrives.
+     */
+    val spikePending: TrackPoint? = null,
 ) {
     /** Value shown as "GPS kontrol / nokta sayısı" in the UI. */
     val checkCount: Int

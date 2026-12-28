@@ -91,7 +91,11 @@ class DayStore(context: Context) {
             lon = location.longitude,
             accuracyMeters = if (location.hasAccuracy()) location.accuracy else null,
         )
-        val pending = pendingPoint.takeIf { pendingDateIso == iso }
+        val pending = pendingPoint.takeIf { pendingDateIso == iso } ?: existing.spikePending
+        if (pending != null && pendingDateIso != iso) {
+            pendingPoint = pending
+            pendingDateIso = iso
+        }
         val lastCommitted = existing.points.lastOrNull()
 
         // A far fix is not drawn until the same place shows up three times.
@@ -110,6 +114,7 @@ class DayStore(context: Context) {
                 val updated = existing.copy(
                     relocationHold = relocation.cluster,
                     gpsCheckCount = existing.checkCount + 1,
+                    spikePending = null,
                 )
                 persistUnlocked(updated)
                 return@withLock AppendResult(updated, geometryChanged = false, wrote = true)
@@ -140,6 +145,7 @@ class DayStore(context: Context) {
                 is SpikeConfirm.Outcome.DropPending -> {
                     pendingPoint = null
                     pendingDateIso = null
+                    existing = clearSpikePending(existing)
                     if (!JumpFilter.shouldAccept(existing.points, decision.candidate)) {
                         return@withLock AppendResult(existing, geometryChanged = false, wrote = false)
                     }
@@ -158,7 +164,10 @@ class DayStore(context: Context) {
                     // Long-gap wander: replace the held soft spike, still no geometry.
                     pendingPoint = decision.pending
                     pendingDateIso = iso
-                    val updated = existing.copy(gpsCheckCount = existing.checkCount + 1)
+                    val updated = existing.copy(
+                        gpsCheckCount = existing.checkCount + 1,
+                        spikePending = decision.pending,
+                    )
                     persistUnlocked(updated)
                     return@withLock AppendResult(updated, geometryChanged = false, wrote = true)
                 }
@@ -180,7 +189,10 @@ class DayStore(context: Context) {
             is SpikeConfirm.Outcome.Hold -> {
                 pendingPoint = decision.pending
                 pendingDateIso = iso
-                val updated = existing.copy(gpsCheckCount = existing.checkCount + 1)
+                val updated = existing.copy(
+                    gpsCheckCount = existing.checkCount + 1,
+                    spikePending = decision.pending,
+                )
                 persistUnlocked(updated)
                 return@withLock AppendResult(updated, geometryChanged = false, wrote = true)
             }
@@ -201,7 +213,7 @@ class DayStore(context: Context) {
      * the new city instead of healing it off as a trailing teleport.
      */
     private fun commitRelocation(existing: DayRecord, cluster: List<TrackPoint>): AppendResult {
-        var rec = existing.copy(relocationHold = emptyList())
+        var rec = existing.copy(relocationHold = emptyList(), spikePending = null)
         var geometryChanged = false
         cluster.forEachIndexed { index, raw ->
             val point = if (index == 0) raw.copy(confirmedPlace = true) else raw
@@ -235,12 +247,20 @@ class DayStore(context: Context) {
                     points = points,
                     distanceMeters = Geo.pathLengthMeters(points),
                     gpsCheckCount = nextChecks,
+                    spikePending = null,
                 )
                 persistUnlocked(updated)
                 return AppendResult(updated, geometryChanged = false, wrote = true)
             }
         }
         return AppendResult(commitGeometry(existing, point, nextChecks), geometryChanged = true, wrote = true)
+    }
+
+    private fun clearSpikePending(existing: DayRecord): DayRecord {
+        if (existing.spikePending == null) return existing
+        val cleared = existing.copy(spikePending = null)
+        persistUnlocked(cleared)
+        return cleared
     }
 
     private fun commitGeometry(
@@ -253,6 +273,7 @@ class DayStore(context: Context) {
             points = points,
             distanceMeters = Geo.pathLengthMeters(points),
             gpsCheckCount = gpsCheckCount.coerceAtLeast(points.size),
+            spikePending = null,
         )
         persistUnlocked(updated)
         return updated

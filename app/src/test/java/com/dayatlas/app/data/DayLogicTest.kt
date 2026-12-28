@@ -52,6 +52,23 @@ class DayRecordCheckCountTest {
     }
 
     @Test
+    fun jsonRoundTripKeepsSpikePending() {
+        val pending = TrackPoint(3_000L, 41.002, 29.0, 8f)
+        val original = DayRecord(
+            date = "2026-09-19",
+            title = "t",
+            points = listOf(TrackPoint(1_000L, 41.0, 29.0, null)),
+            distanceMeters = 0.0,
+            gpsCheckCount = 2,
+            spikePending = pending,
+        )
+        val restored = DayJson.fromJson(DayJson.toJson(original))
+        assertEquals(pending.timeMillis, restored.spikePending?.timeMillis)
+        assertEquals(pending.lat, restored.spikePending?.lat ?: 0.0, 1e-9)
+        assertEquals(pending.lon, restored.spikePending?.lon ?: 0.0, 1e-9)
+    }
+
+    @Test
     fun jsonWithoutFieldUsesPointCount() {
         val raw = """{"version":1,"date":"2026-09-19","title":"t","distanceMeters":0,"points":[{"t":1,"lat":41.0,"lon":29.0}]}"""
         val restored = DayJson.fromJson(raw)

@@ -44,6 +44,9 @@ object DayJson {
         if (record.relocationHold.isNotEmpty()) {
             root.put("relocationHold", pointsJson(record.relocationHold))
         }
+        record.spikePending?.let { pending ->
+            root.put("spikePending", pointsJson(listOf(pending)).getJSONObject(0))
+        }
         root.put("points", pointsJson(record.points))
         // Compact — day files are rewritten on every GPS sample.
         return root.toString()
@@ -86,6 +89,9 @@ object DayJson {
         }
         val points = parsePoints(root.optJSONArray("points") ?: JSONArray())
         val relocationHold = parsePoints(root.optJSONArray("relocationHold") ?: JSONArray())
+        val spikePending = root.optJSONObject("spikePending")?.let { obj ->
+            parsePoints(JSONArray().put(obj)).firstOrNull()
+        }
         // Always recompute from points so older inflated distances (pre-filter
         // rules / home GPS wander) heal on the next load.
         val distance = Geo.pathLengthMeters(points)
@@ -105,6 +111,7 @@ object DayJson {
             dwellNotes = dwellNotes,
             dwellPhotos = dwellPhotos,
             relocationHold = relocationHold,
+            spikePending = spikePending,
         )
     }
 

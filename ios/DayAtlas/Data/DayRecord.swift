@@ -12,6 +12,8 @@ struct DayRecord: Equatable {
     let dwellPhotos: [Int64: String]
     /// Far fixes waiting for three to agree. Not drawn. See RelocationConfirm.
     let relocationHold: [TrackPoint]
+    /// Soft-departure fix waiting for the next sample. Survives process death.
+    let spikePending: TrackPoint?
 
     var checkCount: Int { max(gpsCheckCount, points.count) }
 
@@ -26,6 +28,7 @@ struct DayRecord: Equatable {
         dwellNotes: [Int64: String],
         dwellPhotos: [Int64: String],
         relocationHold: [TrackPoint] = [],
+        spikePending: TrackPoint? = nil,
     ) {
         self.date = date
         self.title = title
@@ -37,6 +40,7 @@ struct DayRecord: Equatable {
         self.dwellNotes = dwellNotes
         self.dwellPhotos = dwellPhotos
         self.relocationHold = relocationHold
+        self.spikePending = spikePending
     }
 
     static func empty(dateIso: String, title: String) -> DayRecord {
