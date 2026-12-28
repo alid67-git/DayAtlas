@@ -1,5 +1,9 @@
 # Changelog
 
+## iOS 0.5.22 / 1.1.52 — 2026-12-28
+
+- **Android kayıt:** Hareket noktası, uygulamayı bir sonraki örneğe kadar bellekte tutmadan da kayda girer. Bekleyen nokta gün dosyasına yazılır; sonraki örnek onu onaylar.
+
 ## iOS 0.5.21 / 1.1.51 — 2026-12-26
 
 - **Otoyol çizgisi:** 1 dakikalık otoyol örnekleri artık haritada kopmuyor. Nokta ve kilometre yazılıyor, çizgi de uzuyor. 120 km/sa üzerindeki sıçramalar ayrı kalır.

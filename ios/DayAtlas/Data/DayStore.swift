@@ -206,7 +206,12 @@ final class DayStore {
             lon: location.coordinate.longitude,
             acc: location.horizontalAccuracy >= 0 ? location.horizontalAccuracy : nil,
         )
-        let pending = (pendingDateIso == iso) ? pendingPoint : nil
+        var pending = (pendingDateIso == iso) ? pendingPoint : nil
+        if pending == nil, let saved = existing.spikePending {
+            pending = saved
+            pendingPoint = saved
+            pendingDateIso = iso
+        }
         let lastCommitted = existing.points.last
 
         if let relocation = RelocationConfirm.decide(
@@ -218,7 +223,13 @@ final class DayStore {
             case .hold(let cluster):
                 pendingPoint = nil
                 pendingDateIso = nil
-                let updated = copy(existing, gpsCheckCount: existing.checkCount + 1, relocationHold: cluster)
+                let updated = copy(
+                    existing,
+                    gpsCheckCount: existing.checkCount + 1,
+                    relocationHold: cluster,
+                    spikePending: nil,
+                    replaceSpikePending: true,
+                )
                 persistUnlocked(updated)
                 return updated
             case .commit(let cluster):
@@ -242,6 +253,8 @@ final class DayStore {
             case .dropPending(let candidate):
                 pendingPoint = nil
                 pendingDateIso = nil
+                existing = copy(existing, spikePending: nil, replaceSpikePending: true)
+                persistUnlocked(existing)
                 if !JumpFilter.shouldAccept(existing: existing.points, candidate: candidate) {
                     return existing
                 }
@@ -257,7 +270,7 @@ final class DayStore {
             case .hold(let nextPending):
                 pendingPoint = nextPending
                 pendingDateIso = iso
-                let updated = withCheckBump(existing)
+                let updated = withCheckBump(existing, spikePending: nextPending)
                 persistUnlocked(updated)
                 return updated
             case .process:
@@ -277,7 +290,7 @@ final class DayStore {
         case .hold(let held):
             pendingPoint = held
             pendingDateIso = iso
-            let updated = withCheckBump(existing)
+            let updated = withCheckBump(existing, spikePending: held)
             persistUnlocked(updated)
             return updated
         case .process(let candidate):
@@ -360,7 +373,7 @@ final class DayStore {
         return updated
     }
 
-    private func withCheckBump(_ record: DayRecord) -> DayRecord {
+    private func withCheckBump(_ record: DayRecord, spikePending: TrackPoint?) -> DayRecord {
         DayRecord(
             date: record.date,
             title: record.title,
@@ -372,12 +385,13 @@ final class DayStore {
             dwellNotes: record.dwellNotes,
             dwellPhotos: record.dwellPhotos,
             relocationHold: record.relocationHold,
+            spikePending: spikePending,
         )
     }
 
     /// Earlier held fixes were already counted. Only the confirming fix bumps GPS.
     private func commitRelocation(_ existing: DayRecord, _ cluster: [TrackPoint]) -> DayRecord {
-        var rec = copy(existing, relocationHold: [])
+        var rec = copy(existing, relocationHold: [], spikePending: nil, replaceSpikePending: true)
         for (index, raw) in cluster.enumerated() {
             let point = index == 0 ? raw.markingConfirmedPlace() : raw
             let bump = index == cluster.count - 1 ? 1 : 0
@@ -416,6 +430,7 @@ final class DayStore {
                     dwellNotes: existing.dwellNotes,
                     dwellPhotos: existing.dwellPhotos,
                     relocationHold: existing.relocationHold,
+                    spikePending: nil,
                 )
                 persistUnlocked(updated)
                 return updated
@@ -442,6 +457,7 @@ final class DayStore {
             dwellNotes: existing.dwellNotes,
             dwellPhotos: existing.dwellPhotos,
             relocationHold: existing.relocationHold,
+            spikePending: nil,
         )
         persistUnlocked(updated)
         return updated
@@ -451,6 +467,8 @@ final class DayStore {
         _ record: DayRecord,
         gpsCheckCount: Int? = nil,
         relocationHold: [TrackPoint]? = nil,
+        spikePending: TrackPoint? = nil,
+        replaceSpikePending: Bool = false,
     ) -> DayRecord {
         DayRecord(
             date: record.date,
@@ -463,6 +481,7 @@ final class DayStore {
             dwellNotes: record.dwellNotes,
             dwellPhotos: record.dwellPhotos,
             relocationHold: relocationHold ?? record.relocationHold,
+            spikePending: replaceSpikePending ? spikePending : record.spikePending,
         )
     }
 
