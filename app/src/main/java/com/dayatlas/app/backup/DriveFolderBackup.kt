@@ -52,7 +52,22 @@ object DriveFolderBackup {
         val message: String? = null,
     )
 
-    fun hasFolder(prefs: AppPrefs): Boolean = !prefs.driveTreeUri.isNullOrBlank()
+    enum class Target { DRIVE, ICLOUD }
+
+    fun hasFolder(prefs: AppPrefs): Boolean =
+        !prefs.driveTreeUri.isNullOrBlank() || !prefs.icloudTreeUri.isNullOrBlank()
+
+    fun hasFolder(prefs: AppPrefs, target: Target): Boolean = !treeUri(prefs, target).isNullOrBlank()
+
+    private fun treeUri(prefs: AppPrefs, target: Target): String? = when (target) {
+        Target.DRIVE -> prefs.driveTreeUri
+        Target.ICLOUD -> prefs.icloudTreeUri
+    }
+
+    private fun enabledTargets(prefs: AppPrefs): List<Target> = buildList {
+        if (prefs.driveBackupEnabled && hasFolder(prefs, Target.DRIVE)) add(Target.DRIVE)
+        if (prefs.icloudBackupEnabled && hasFolder(prefs, Target.ICLOUD)) add(Target.ICLOUD)
+    }
 
     fun folderSummary(context: Context, prefs: AppPrefs): String? {
         val uri = prefs.driveTreeUri?.let(Uri::parse) ?: return null
@@ -60,16 +75,30 @@ object DriveFolderBackup {
         return tree.name ?: uri.lastPathSegment
     }
 
+    fun folderSummary(context: Context, prefs: AppPrefs, target: Target): String? {
+        val uri = treeUri(prefs, target)?.let(Uri::parse) ?: return null
+        val tree = DocumentFile.fromTreeUri(context, uri) ?: return uri.toString()
+        return tree.name ?: uri.lastPathSegment
+    }
+
     /** Persistable grant after [Intent.ACTION_OPEN_DOCUMENT_TREE]. */
-    fun takeFolder(context: Context, prefs: AppPrefs, treeUri: Uri) {
+    fun takeFolder(context: Context, prefs: AppPrefs, treeUri: Uri, target: Target = Target.DRIVE) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         runCatching {
             context.contentResolver.takePersistableUriPermission(treeUri, flags)
         }
-        prefs.driveTreeUri = treeUri.toString()
-        // A (possibly different) folder was just picked - it needs its own
-        // full scan before the "only today" shortcut is safe to use.
-        prefs.driveInitialBackupDone = false
+        when (target) {
+            Target.DRIVE -> {
+                prefs.driveTreeUri = treeUri.toString()
+                // A (possibly different) folder was just picked - it needs its own
+                // full scan before the "only today" shortcut is safe to use.
+                prefs.driveInitialBackupDone = false
+            }
+            Target.ICLOUD -> {
+                prefs.icloudTreeUri = treeUri.toString()
+                prefs.icloudInitialBackupDone = false
+            }
+        }
     }
 
     fun clearFolder(context: Context, prefs: AppPrefs) {
@@ -94,16 +123,21 @@ object DriveFolderBackup {
     fun maybeRunDaily(context: Context, onDone: (() -> Unit)? = null) {
         val app = context.applicationContext
         val prefs = AppPrefs(app)
-        if (!prefs.driveBackupEnabled || !hasFolder(prefs)) {
+        if (enabledTargets(prefs).isEmpty()) {
             onDone?.invoke()
             return
         }
         val today = DayTitle.iso(DayTitle.localToday())
-        if (prefs.lastDriveBackupDay == today) {
+        val driveDue = prefs.driveBackupEnabled && hasFolder(prefs, Target.DRIVE) &&
+            prefs.lastDriveBackupDay != today
+        val icloudDue = prefs.icloudBackupEnabled && hasFolder(prefs, Target.ICLOUD) &&
+            prefs.lastICloudBackupDay != today
+        if (!driveDue && !icloudDue) {
             onDone?.invoke()
             return
         }
-        val fullScan = !prefs.driveInitialBackupDone
+        val fullScan = (driveDue && !prefs.driveInitialBackupDone) ||
+            (icloudDue && !prefs.icloudInitialBackupDone)
         runAsync(app, prefs, fullScan = fullScan) { onDone?.invoke() }
     }
 
@@ -135,8 +169,15 @@ object DriveFolderBackup {
                     Result(false, message = e.message ?: "error")
                 }
             if (result.ok) {
-                prefs.lastDriveBackupDay = DayTitle.iso(DayTitle.localToday())
-                if (fullScan) prefs.driveInitialBackupDone = true
+                val today = DayTitle.iso(DayTitle.localToday())
+                if (prefs.driveBackupEnabled && hasFolder(prefs, Target.DRIVE)) {
+                    prefs.lastDriveBackupDay = today
+                    if (fullScan) prefs.driveInitialBackupDone = true
+                }
+                if (prefs.icloudBackupEnabled && hasFolder(prefs, Target.ICLOUD)) {
+                    prefs.lastICloudBackupDay = today
+                    if (fullScan) prefs.icloudInitialBackupDone = true
+                }
             }
             running.set(false)
             if (onDone != null) {
@@ -148,7 +189,30 @@ object DriveFolderBackup {
     }
 
     private fun backupLocked(context: Context, prefs: AppPrefs, fullScan: Boolean): Result {
-        val uriStr = prefs.driveTreeUri
+        val targets = enabledTargets(prefs)
+        if (targets.isEmpty()) return Result(false, message = "no_folder")
+        var uploaded = 0
+        var lastError: String? = null
+        var anyOk = false
+        for (target in targets) {
+            val one = backupOne(context, prefs, fullScan, target)
+            uploaded += one.uploaded
+            if (one.ok) anyOk = true else lastError = one.message
+        }
+        if (anyOk) {
+            val store = DayStore(context)
+            for (date in store.listDates().map { DayTitle.iso(it) }) {
+                val photos = store.load(date)?.photos.orEmpty()
+                dropPhotosIfAllTargetsHaveThem(prefs, context, date, photos)
+            }
+        }
+        return if (anyOk) Result(true, uploaded = uploaded, message = lastError) else {
+            Result(false, uploaded = uploaded, message = lastError ?: "error")
+        }
+    }
+
+    private fun backupOne(context: Context, prefs: AppPrefs, fullScan: Boolean, target: Target): Result {
+        val uriStr = treeUri(prefs, target)
             ?: return Result(false, message = "no_folder")
         val tree = DocumentFile.fromTreeUri(context, Uri.parse(uriStr))
             ?: return Result(false, message = "invalid_folder")
@@ -218,10 +282,20 @@ object DriveFolderBackup {
             upsert(context, tree, driveName, "image/jpeg", file.readBytes())
             uploaded++
         }
-        if (photos.all { tree.findFile("$dateIso-$it") != null }) {
-            photoStore.dropFullCopiesAfterBackup(dateIso, photos)
-        }
         return uploaded
+    }
+
+    /** Drop local full photos only after every enabled backup folder has them. */
+    private fun dropPhotosIfAllTargetsHaveThem(prefs: AppPrefs, context: Context, dateIso: String, photos: List<String>) {
+        if (photos.isEmpty()) return
+        val targets = enabledTargets(prefs)
+        if (targets.isEmpty()) return
+        val ready = targets.all { target ->
+            val uri = treeUri(prefs, target) ?: return@all false
+            val tree = DocumentFile.fromTreeUri(context, Uri.parse(uri)) ?: return@all false
+            photos.all { tree.findFile("$dateIso-$it") != null }
+        }
+        if (ready) PhotoStore(context).dropFullCopiesAfterBackup(dateIso, photos)
     }
 
     /**
@@ -282,33 +356,38 @@ object DriveFolderBackup {
     }
 
     private fun scanCandidatesLocked(context: Context, prefs: AppPrefs): List<DayRestore.Candidate> {
-        val uriStr = prefs.driveTreeUri ?: error("no_folder")
-        val tree = DocumentFile.fromTreeUri(context, Uri.parse(uriStr))
-            ?: error("invalid_folder")
-        if (!tree.canRead()) error("not_readable")
         val store = DayStore(context)
-        val gpxFiles = tree.listFiles()
-            .filter { it.isFile && it.name?.endsWith(".gpx", ignoreCase = true) == true }
         val byDate = linkedMapOf<String, DayRestore.Candidate>()
-        for (doc in gpxFiles) {
-            val name = doc.name ?: continue
-            val preferred = DayRestore.dateIsoFromFileName(name)
-            val raw = context.contentResolver.openInputStream(doc.uri)
-                ?.use { String(it.readBytes(), Charsets.UTF_8) }
-                ?: continue
-            val candidate = DayRestore.candidateFromGpxText(store, preferred, raw) ?: continue
-            byDate[candidate.dateIso] = candidate
+        var sawFolder = false
+        for (target in Target.entries) {
+            val uriStr = treeUri(prefs, target) ?: continue
+            val tree = DocumentFile.fromTreeUri(context, Uri.parse(uriStr)) ?: continue
+            if (!tree.canRead()) continue
+            sawFolder = true
+            val gpxFiles = tree.listFiles()
+                .filter { it.isFile && it.name?.endsWith(".gpx", ignoreCase = true) == true }
+            for (doc in gpxFiles) {
+                val name = doc.name ?: continue
+                val preferred = DayRestore.dateIsoFromFileName(name)
+                val raw = context.contentResolver.openInputStream(doc.uri)
+                    ?.use { String(it.readBytes(), Charsets.UTF_8) }
+                    ?: continue
+                val candidate = DayRestore.candidateFromGpxText(store, preferred, raw) ?: continue
+                if (candidate.dateIso !in byDate) byDate[candidate.dateIso] = candidate
+            }
         }
+        if (!sawFolder) error("no_folder")
         return byDate.values.sortedBy { it.dateIso }
     }
 
     private fun restorePhotosForDates(context: Context, prefs: AppPrefs, dates: Set<String>) {
         if (dates.isEmpty()) return
-        val uriStr = prefs.driveTreeUri ?: return
-        val tree = DocumentFile.fromTreeUri(context, Uri.parse(uriStr)) ?: return
         val daysDir = File(context.filesDir, "days").also { it.mkdirs() }
-        val docs = tree.listFiles().toList()
-        restorePhotos(context, docs, daysDir, dates)
+        for (target in Target.entries) {
+            val uriStr = treeUri(prefs, target) ?: continue
+            val tree = DocumentFile.fromTreeUri(context, Uri.parse(uriStr)) ?: continue
+            restorePhotos(context, tree.listFiles().toList(), daysDir, dates)
+        }
     }
 
     private val photoBackupNamePattern = Regex("""^(\d{4}-\d{2}-\d{2})-(.+\.jpe?g)$""", RegexOption.IGNORE_CASE)

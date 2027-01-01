@@ -1,5 +1,9 @@
 # Changelog
 
+## iOS 0.5.23 / 1.1.53 — 2027-01-01
+
+- **Yedek hedefi:** iCloud Drive, Google Drive veya ikisi birden seçilebilir. Her hedef kendi klasörüne gün GPX dosyasını bir kez kopyalar.
+
 ## iOS 0.5.22 / 1.1.52 — 2026-12-28
 
 - **Android kayıt:** Hareket noktası, uygulamayı bir sonraki örneğe kadar bellekte tutmadan da kayda girer. Bekleyen nokta gün dosyasına yazılır; sonraki örnek onu onaylar.

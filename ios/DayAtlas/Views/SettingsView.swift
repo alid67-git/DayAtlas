@@ -16,6 +16,9 @@ struct SettingsView: View {
     @State private var showDwellStops = AppPrefs.shared.showDwellStops
     @State private var language = AppPrefs.shared.appLanguage
     @State private var backupEnabled = AppPrefs.shared.backupEnabled
+    @State private var icloudBackupEnabled = AppPrefs.shared.icloudBackupEnabled
+    @State private var driveBackupEnabled = AppPrefs.shared.driveBackupEnabled
+    @State private var folderPickerTarget: FolderBackup.Destination = .drive
     @State private var paywallEnabled = AppPrefs.shared.paywallEnabled
     @State private var showImporter = false
     @State private var showFolderPicker = false
@@ -89,22 +92,19 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle(L10n.t("backup"), isOn: $backupEnabled)
-                    .onChange(of: backupEnabled) { newValue in
-                        if newValue && !FolderBackup.hasFolder() {
-                            showFolderPicker = true
-                            backupEnabled = false
-                            return
-                        }
-                        AppPrefs.shared.backupEnabled = newValue
-                        if newValue {
-                            FolderBackup.maybeRunDaily()
-                        }
-                    }
+                backupDestinationToggle(.icloud, isOn: $icloudBackupEnabled)
+                backupDestinationToggle(.drive, isOn: $driveBackupEnabled)
                 if let folderSummary {
                     Text(folderSummary).font(.footnote).foregroundColor(.secondary)
                 }
-                Button(L10n.t("backup_choose")) { showFolderPicker = true }
+                Button("iCloud klasörü seç…") {
+                    folderPickerTarget = .icloud
+                    showFolderPicker = true
+                }
+                Button("Google Drive klasörü seç…") {
+                    folderPickerTarget = .drive
+                    showFolderPicker = true
+                }
                 Button(L10n.t("backup_now")) {
                     FolderBackup.runNow { result in
                         if result.ok {
@@ -135,6 +135,8 @@ struct SettingsView: View {
                     Button(L10n.t("backup_clear"), role: .destructive) {
                         FolderBackup.clearFolder()
                         backupEnabled = false
+                        icloudBackupEnabled = false
+                        driveBackupEnabled = false
                         folderSummary = nil
                         backupMessage = nil
                     }
@@ -147,7 +149,7 @@ struct SettingsView: View {
             } header: {
                 Text(L10n.t("backup"))
             } footer: {
-                Text("Seçilen klasöre (Files / iCloud Drive) gün GPX dosyaları bir kez kopyalanır — Android Drive klasör yedeğiyle aynı fikir.")
+                Text("iCloud, Google Drive veya ikisi birden açılabilir. İmza iCloud klasörünü açamazsa iCloud Drive klasörünü Dosyalar’dan seçin. Google Drive için Dosyalar’daki Drive klasörünü seçin. Her günün GPX dosyası seçilen yere bir kez kopyalanır.")
             }
 
             Section(L10n.t("paywall")) {
@@ -322,6 +324,24 @@ struct SettingsView: View {
         }
     }
 
+    private func backupDestinationToggle(_ destination: FolderBackup.Destination, isOn: Binding<Bool>) -> some View {
+        Toggle(destination.title, isOn: isOn)
+            .onChange(of: isOn.wrappedValue) { newValue in
+                if newValue && !FolderBackup.hasDestination(destination) {
+                    folderPickerTarget = destination
+                    showFolderPicker = true
+                    isOn.wrappedValue = false
+                    return
+                }
+                FolderBackup.setEnabled(destination, newValue)
+                backupEnabled = AppPrefs.shared.backupEnabled
+                if newValue {
+                    FolderBackup.maybeRunDaily()
+                }
+                folderSummary = FolderBackup.folderSummary()
+            }
+    }
+
     private func handleFolderPick(_ result: Result<[URL], Error>) {
         switch result {
         case .failure(let error):
@@ -330,9 +350,12 @@ struct SettingsView: View {
         case .success(let urls):
             guard let url = urls.first else { return }
             do {
-                try FolderBackup.takeFolder(url)
+                try FolderBackup.takeFolder(url, destination: folderPickerTarget)
+                FolderBackup.setEnabled(folderPickerTarget, true)
                 folderSummary = FolderBackup.folderSummary()
                 backupEnabled = true
+                icloudBackupEnabled = AppPrefs.shared.icloudBackupEnabled
+                driveBackupEnabled = AppPrefs.shared.driveBackupEnabled
                 AppPrefs.shared.backupEnabled = true
                 backupMessage = "Klasör seçildi"
                 statusIsError = false
