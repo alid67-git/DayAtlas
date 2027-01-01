@@ -111,7 +111,7 @@ enum FolderBackup {
         let today = LocalDay.today().iso
         let due = Destination.allCases.contains { destination in
             isEnabled(destination, prefs) &&
-                hasDestination(destination, prefs) &&
+                hasDestination(destination, prefs: prefs) &&
                 lastBackupDay(destination, prefs) != today
         }
         guard due else {
@@ -135,7 +135,7 @@ enum FolderBackup {
     static func scanRestoreCandidates(prefs: AppPrefs = .shared) -> [DayRestore.Candidate] {
         migrateLegacyFolder(prefs)
         var urls: [URL] = []
-        for destination in Destination.allCases where isEnabled(destination, prefs) || hasDestination(destination, prefs) {
+        for destination in Destination.allCases where isEnabled(destination, prefs) || hasDestination(destination, prefs: prefs) {
             guard let folder = resolveFolderURL(destination, prefs) else { continue }
             defer { folder.stopAccessingSecurityScopedResource() }
             let listed = (try? FileManager.default.contentsOfDirectory(
