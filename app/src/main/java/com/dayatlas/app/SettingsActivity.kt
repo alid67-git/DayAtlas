@@ -40,6 +40,7 @@ class SettingsActivity : DayAtlasActivity() {
     private val restoreIo = Executors.newSingleThreadExecutor()
     private val restoreMain = Handler(Looper.getMainLooper())
     private var restoreProgress: AlertDialog? = null
+    private var pendingBackupTarget = DriveFolderBackup.Target.DRIVE
 
     companion object {
         private val SAMPLE_TIME_FMT = DateTimeFormatter.ofPattern("HH:mm")
@@ -50,7 +51,7 @@ class SettingsActivity : DayAtlasActivity() {
     ) { uri: Uri? ->
         if (uri == null) return@registerForActivityResult
         RecentsHider.retainForExternalNavigation()
-        DriveFolderBackup.takeFolder(this, prefs, uri)
+        DriveFolderBackup.takeFolder(this, prefs, uri, pendingBackupTarget)
         refreshDriveUi()
         if (prefs.driveBackupEnabled) {
             DriveFolderBackup.runNow(this) { result ->
@@ -174,6 +175,25 @@ class SettingsActivity : DayAtlasActivity() {
             }
         }
         binding.drivePickFolder.setOnClickListener {
+            pendingBackupTarget = DriveFolderBackup.Target.DRIVE
+            RecentsHider.retainForExternalNavigation()
+            pickDriveFolder.launch(null)
+        }
+        binding.icloudBackup.isChecked = prefs.icloudBackupEnabled
+        binding.icloudBackup.setOnCheckedChangeListener { _, checked ->
+            if (checked && !DriveFolderBackup.hasFolder(prefs, DriveFolderBackup.Target.ICLOUD)) {
+                binding.icloudBackup.isChecked = false
+                prefs.icloudBackupEnabled = false
+                Toast.makeText(this, R.string.drive_need_folder, Toast.LENGTH_LONG).show()
+                return@setOnCheckedChangeListener
+            }
+            prefs.icloudBackupEnabled = checked
+            if (checked) {
+                DriveFolderBackup.runNow(this) { toastBackupResult(it) }
+            }
+        }
+        binding.icloudPickFolder.setOnClickListener {
+            pendingBackupTarget = DriveFolderBackup.Target.ICLOUD
             RecentsHider.retainForExternalNavigation()
             pickDriveFolder.launch(null)
         }
@@ -402,6 +422,13 @@ class SettingsActivity : DayAtlasActivity() {
         val last = prefs.lastDriveBackupDay
         if (last != null) {
             binding.driveFolderLabel.append("\n" + getString(R.string.drive_last_backup, last))
+        }
+        val icloudUri = prefs.icloudTreeUri
+        binding.icloudFolderLabel.text = if (icloudUri.isNullOrBlank()) {
+            getString(R.string.drive_folder_none)
+        } else {
+            val icloudName = DriveFolderBackup.folderSummary(this, prefs, DriveFolderBackup.Target.ICLOUD)
+            getString(R.string.drive_folder_selected, icloudName ?: icloudUri)
         }
     }
 

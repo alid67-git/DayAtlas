@@ -29,6 +29,12 @@ final class AppPrefs {
         static let backupEnabled = "drive_backup_enabled"
         static let lastBackupDay = "last_drive_backup_day"
         static let initialBackupDone = "drive_initial_backup_done"
+        static let driveBookmark = "drive_folder_bookmark"
+        static let driveEnabled = "google_drive_backup_enabled"
+        static let icloudBookmark = "icloud_folder_bookmark"
+        static let icloudEnabled = "icloud_backup_enabled"
+        static let lastICloudBackupDay = "last_icloud_backup_day"
+        static let icloudInitialBackupDone = "icloud_initial_backup_done"
         static let promoExpires = "promo_unlock_expires_at_millis"
     }
 
@@ -159,5 +165,35 @@ final class AppPrefs {
     var initialBackupDone: Bool {
         get { defaults.bool(forKey: Keys.initialBackupDone) }
         set { defaults.set(newValue, forKey: Keys.initialBackupDone) }
+    }
+
+    var driveFolderBookmark: Data? {
+        get { defaults.data(forKey: Keys.driveBookmark) }
+        set { defaults.set(newValue, forKey: Keys.driveBookmark) }
+    }
+
+    var driveBackupEnabled: Bool {
+        get { defaults.bool(forKey: Keys.driveEnabled) }
+        set { defaults.set(newValue, forKey: Keys.driveEnabled) }
+    }
+
+    var icloudFolderBookmark: Data? {
+        get { defaults.data(forKey: Keys.icloudBookmark) }
+        set { defaults.set(newValue, forKey: Keys.icloudBookmark) }
+    }
+
+    var icloudBackupEnabled: Bool {
+        get { defaults.bool(forKey: Keys.icloudEnabled) }
+        set { defaults.set(newValue, forKey: Keys.icloudEnabled) }
+    }
+
+    var lastICloudBackupDay: String? {
+        get { defaults.string(forKey: Keys.lastICloudBackupDay) }
+        set { defaults.set(newValue, forKey: Keys.lastICloudBackupDay) }
+    }
+
+    var icloudInitialBackupDone: Bool {
+        get { defaults.bool(forKey: Keys.icloudInitialBackupDone) }
+        set { defaults.set(newValue, forKey: Keys.icloudInitialBackupDone) }
     }
 }

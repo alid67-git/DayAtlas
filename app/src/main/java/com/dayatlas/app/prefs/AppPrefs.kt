@@ -208,6 +208,22 @@ class AppPrefs(context: Context) {
         get() = prefs.getBoolean(DRIVE_INITIAL_BACKUP_DONE, false)
         set(value) = prefs.edit().putBoolean(DRIVE_INITIAL_BACKUP_DONE, value).apply()
 
+    var icloudBackupEnabled: Boolean
+        get() = prefs.getBoolean(ICLOUD_BACKUP_ENABLED, false)
+        set(value) = prefs.edit().putBoolean(ICLOUD_BACKUP_ENABLED, value).apply()
+
+    var icloudTreeUri: String?
+        get() = prefs.getString(ICLOUD_TREE_URI, null)
+        set(value) = prefs.edit().putString(ICLOUD_TREE_URI, value).apply()
+
+    var lastICloudBackupDay: String?
+        get() = prefs.getString(LAST_ICLOUD_BACKUP_DAY, null)
+        set(value) = prefs.edit().putString(LAST_ICLOUD_BACKUP_DAY, value).apply()
+
+    var icloudInitialBackupDone: Boolean
+        get() = prefs.getBoolean(ICLOUD_INITIAL_BACKUP_DONE, false)
+        set(value) = prefs.edit().putBoolean(ICLOUD_INITIAL_BACKUP_DONE, value).apply()
+
     /** Comma-joined [com.dayatlas.app.route.DayStatKind] keys, drag-reorder order. */
     var dayStatsOrderRaw: String?
         get() = prefs.getString(DAY_STATS_ORDER, null)
@@ -315,6 +331,10 @@ class AppPrefs(context: Context) {
         private const val DRIVE_TREE_URI = "drive_tree_uri"
         private const val LAST_DRIVE_BACKUP_DAY = "last_drive_backup_day"
         private const val DRIVE_INITIAL_BACKUP_DONE = "drive_initial_backup_done"
+        private const val ICLOUD_BACKUP_ENABLED = "icloud_backup_enabled"
+        private const val ICLOUD_TREE_URI = "icloud_tree_uri"
+        private const val LAST_ICLOUD_BACKUP_DAY = "last_icloud_backup_day"
+        private const val ICLOUD_INITIAL_BACKUP_DONE = "icloud_initial_backup_done"
         private const val DAY_STATS_ORDER = "day_stats_order"
         private const val DAY_STATS_HIDDEN = "day_stats_hidden"
         private const val APP_LANGUAGE = "app_language"
